@@ -325,6 +325,12 @@
                         Este platillo ya fue enviado a cocina y descontó inventario. Selecciona cómo registrar la cancelación:
                     </p>
 
+                    @if ($cancelError)
+                        <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-bold">
+                            {{ $cancelError }}
+                        </div>
+                    @endif
+
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
                             Motivo de cancelación
@@ -333,6 +339,20 @@
                                placeholder="Ej: Cliente cambió de opinión, se cayó el plato..."
                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
                     </div>
+
+                    @if (! $isAdmin)
+                        <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 space-y-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                                PIN de Autorización (Admin)
+                            </label>
+                            <input type="password" inputmode="numeric" maxlength="4" wire:model="adminAuthPin"
+                                   placeholder="••••"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-base font-mono font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            <p class="text-[11px] text-amber-800 dark:text-amber-400">
+                                Requiere clave de un administrador activo para autorizar la anulación en cocina.
+                            </p>
+                        </div>
+                    @endif
 
                     <div class="space-y-2.5 pt-1">
                         <button wire:click="resolveItemCancellation('restock')"

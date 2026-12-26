@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\CashShiftService;
 use App\Services\InventoryDeductionService;
 use Illuminate\Support\Facades\Auth;
@@ -60,6 +61,10 @@ class PosTerminal extends Component
     public ?int $cancelItemId = null;
 
     public string $cancellationReason = '';
+
+    public string $adminAuthPin = '';
+
+    public ?string $cancelError = null;
 
     // Mostrar/ocultar sección de ítems cancelados en el ticket
     public bool $showCancelledItems = false;
@@ -406,6 +411,8 @@ class PosTerminal extends Component
         if ($item->status === 'sent') {
             $this->cancelItemId = $item->id;
             $this->cancellationReason = '';
+            $this->adminAuthPin = '';
+            $this->cancelError = null;
             $this->showCancelModal = true;
         }
     }
@@ -415,6 +422,8 @@ class PosTerminal extends Component
         $this->showCancelModal = false;
         $this->cancelItemId = null;
         $this->cancellationReason = '';
+        $this->adminAuthPin = '';
+        $this->cancelError = null;
     }
 
     public function resolveItemCancellation(string $resolution, InventoryDeductionService $deductionService): void
@@ -430,8 +439,33 @@ class PosTerminal extends Component
             return;
         }
 
-        $reason = trim($this->cancellationReason) !== '' ? trim($this->cancellationReason) : null;
-        $deductionService->cancelOrderItem($item, $resolution, $reason);
+        $reason = trim($this->cancellationReason);
+
+        if (! Auth::user()?->isAdmin()) {
+            $pin = trim($this->adminAuthPin);
+
+            /** @var User|null $authorizer */
+            $authorizer = strlen($pin) === 4 && ctype_digit($pin)
+                ? User::query()
+                    ->where('role', 'admin')
+                    ->where('is_active', true)
+                    ->get()
+                    ->first(fn (User $admin): bool => $admin->verifyPin($pin))
+                : null;
+
+            if (! $authorizer) {
+                $this->cancelError = 'PIN de administrador inválido. Se requiere autorización para anular platos en cocina.';
+                $this->adminAuthPin = '';
+
+                return;
+            }
+
+            $authTag = "(Autorizado por: {$authorizer->name})";
+            $reason = $reason !== '' ? "{$reason} {$authTag}" : "Cancelación en cocina {$authTag}";
+        }
+
+        $finalReason = $reason !== '' ? $reason : null;
+        $deductionService->cancelOrderItem($item, $resolution, $finalReason);
 
         $this->order->refresh();
         $this->closeCancelModal();

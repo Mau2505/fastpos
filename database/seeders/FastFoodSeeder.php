@@ -9,30 +9,39 @@ use App\Models\Product;
 use App\Models\ProductRecipe;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class FastFoodSeeder extends Seeder
 {
     public function run(): void
     {
         $demoUsers = [
-            ['email' => 'admin@pos.local', 'name' => 'Dueña Admin', 'role' => 'admin'],
-            ['email' => 'cajera@pos.local', 'name' => 'Cajera', 'role' => 'cajero'],
-            ['email' => 'mesero1@pos.local', 'name' => 'Mesero 1', 'role' => 'mesero'],
+            ['email' => 'admin@pos.local', 'name' => 'Dueña Admin', 'role' => 'admin', 'pin' => '1111'],
+            ['email' => 'cajera@pos.local', 'name' => 'Cajera', 'role' => 'cajero', 'pin' => '2222'],
+            ['email' => 'mesero1@pos.local', 'name' => 'Mesero 1', 'role' => 'mesero', 'pin' => '3333'],
         ];
 
         foreach ($demoUsers as $userData) {
             $existing = User::where('email', $userData['email'])->first();
             if ($existing) {
-                $existing->forceFill([
+                $updates = [
                     'name' => $userData['name'],
                     'role' => $userData['role'],
-                ])->save();
+                ];
+
+                if (! $existing->pin_hash) {
+                    $updates['pin_hash'] = Hash::make($userData['pin']);
+                }
+
+                $existing->forceFill($updates)->save();
             } else {
                 User::create([
                     'name' => $userData['name'],
                     'email' => $userData['email'],
                     'role' => $userData['role'],
                     'password' => bcrypt('password'),
+                    'pin_hash' => Hash::make($userData['pin']),
+                    'is_active' => true,
                 ]);
             }
         }
