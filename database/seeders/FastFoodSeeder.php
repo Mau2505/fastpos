@@ -14,21 +14,28 @@ class FastFoodSeeder extends Seeder
 {
     public function run(): void
     {
-        User::firstOrCreate(
-            ['email' => 'admin@pos.local'],
-            [
-                'name' => 'Cajero Admin',
-                'password' => bcrypt('password'),
-            ]
-        );
+        $demoUsers = [
+            ['email' => 'admin@pos.local', 'name' => 'Dueña Admin', 'role' => 'admin'],
+            ['email' => 'cajera@pos.local', 'name' => 'Cajera', 'role' => 'cajero'],
+            ['email' => 'mesero1@pos.local', 'name' => 'Mesero 1', 'role' => 'mesero'],
+        ];
 
-        User::firstOrCreate(
-            ['email' => 'mesero1@pos.local'],
-            [
-                'name' => 'Mesero 1',
-                'password' => bcrypt('password'),
-            ]
-        );
+        foreach ($demoUsers as $userData) {
+            $existing = User::where('email', $userData['email'])->first();
+            if ($existing) {
+                $existing->forceFill([
+                    'name' => $userData['name'],
+                    'role' => $userData['role'],
+                ])->save();
+            } else {
+                User::create([
+                    'name' => $userData['name'],
+                    'email' => $userData['email'],
+                    'role' => $userData['role'],
+                    'password' => bcrypt('password'),
+                ]);
+            }
+        }
 
         BusinessSetting::firstOrCreate(
             ['id' => 1],

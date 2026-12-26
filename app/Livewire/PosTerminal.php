@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
 use App\Models\Product;
+use App\Services\CashShiftService;
 use App\Services\InventoryDeductionService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,9 @@ class PosTerminal extends Component
 
     // Aviso suave en pantalla (ej. sin ítems pendientes por enviar)
     public ?string $statusNotice = null;
+
+    // Aviso de bloqueo por falta de turno de caja abierto
+    public bool $showNoShiftAlert = false;
 
     // Estado del modal de modificadores
     public bool $showModifierModal = false;
@@ -483,13 +487,22 @@ class PosTerminal extends Component
         $this->showKitchenModal = false;
     }
 
-    public function openCheckoutModal(): void
+    public function openCheckoutModal(CashShiftService $cashShiftService): void
     {
-        if (! Auth::user()?->isAdmin()) {
+        if (! Auth::user()?->canCharge()) {
             $this->statusNotice = 'Solo el Cajero Admin puede cobrar una mesa.';
 
             return;
         }
+
+        if (! $cashShiftService->getCurrentOpenShift()) {
+            $this->showNoShiftAlert = true;
+            $this->statusNotice = 'No hay un turno de caja abierto. Abre turno en Caja antes de cobrar.';
+
+            return;
+        }
+
+        $this->showNoShiftAlert = false;
 
         $hasActiveItems = $this->order->items()
             ->whereIn('status', ['pending', 'sent'])
@@ -518,15 +531,24 @@ class PosTerminal extends Component
         $this->checkoutError = null;
     }
 
-    public function confirmPayment(InventoryDeductionService $deductionService): void
+    public function confirmPayment(InventoryDeductionService $deductionService, CashShiftService $cashShiftService): void
     {
-        if (! Auth::user()?->isAdmin()) {
+        if (! Auth::user()?->canCharge()) {
             $this->statusNotice = 'Solo el Cajero Admin puede cobrar una mesa.';
 
             return;
         }
 
         if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $openShift = $cashShiftService->getCurrentOpenShift();
+        if (! $openShift) {
+            $this->showCheckoutModal = false;
+            $this->showNoShiftAlert = true;
+            $this->statusNotice = 'No hay un turno de caja abierto. Abre turno en Caja antes de cobrar.';
+
             return;
         }
 
@@ -586,15 +608,16 @@ class PosTerminal extends Component
             ];
         }
 
-        DB::transaction(function () use ($deductionService, $paymentDetails): void {
+        DB::transaction(function () use ($deductionService, $paymentDetails, $openShift): void {
             // 1. Red de seguridad: si aún quedan ítems pendientes, descontar inventario automáticamente
             if ($this->order->items()->where('status', 'pending')->exists()) {
                 $deductionService->sendPendingItemsToKitchen($this->order);
             }
 
-            // 2. Marcar orden como pagada
+            // 2. Marcar orden como pagada y amarrar al turno de caja abierto
             $this->order->forceFill([
                 'status' => 'paid',
+                'cash_shift_id' => $openShift->id,
                 'payment_method' => $this->paymentMethod,
                 'payment_details' => $paymentDetails,
                 'inventory_deducted' => true,
@@ -712,6 +735,8 @@ class PosTerminal extends Component
         return view('livewire.pos-terminal', [
             'settings' => $settings,
             'isAdmin' => Auth::user()?->isAdmin() ?? false,
+            'canCharge' => Auth::user()?->canCharge() ?? false,
+            'hasOpenShift' => app(CashShiftService::class)->getCurrentOpenShift() !== null,
             'categories' => $categories,
             'products' => $products,
             'order' => $order,

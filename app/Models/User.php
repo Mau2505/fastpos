@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -14,19 +13,16 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
-     *
      * @var list<string>
      */
     protected $fillable = [
         'name',
         'email',
+        'role',
         'password',
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
      * @var list<string>
      */
     protected $hidden = [
@@ -35,8 +31,6 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -49,6 +43,21 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->email === 'admin@pos.local';
+        return $this->role === 'admin' || $this->email === 'admin@pos.local';
+    }
+
+    public function isCashier(): bool
+    {
+        return $this->role === 'cajero';
+    }
+
+    public function isWaiter(): bool
+    {
+        return ! $this->isAdmin() && ! $this->isCashier();
+    }
+
+    public function canCharge(): bool
+    {
+        return $this->isAdmin() || $this->isCashier();
     }
 }

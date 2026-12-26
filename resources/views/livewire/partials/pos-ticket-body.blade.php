@@ -156,7 +156,7 @@
                 </button>
             @endif
 
-            @if ($isAdmin)
+            @if ($canCharge)
                 <button wire:click="openCheckoutModal"
                         @disabled($activeItems->isEmpty())
                         class="w-full px-4 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 disabled:bg-stone-300 dark:disabled:bg-stone-800 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition cursor-pointer">

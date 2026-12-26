@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\CashShiftService;
 use App\Services\InventoryDeductionService;
 use Database\Seeders\FastFoodSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,7 +112,9 @@ class PosWorkflowTest extends TestCase
         $this->assertSame('cancelled_restocked', $sentItem->fresh()->status);
         $this->assertEquals(0.0, (float) $order->fresh()->total);
 
-        // 4. Agregar Gaseosa (queda pending) y cobrar directo -> red de seguridad descuenta stock y libera lock
+        // 4. Abrir turno de caja, agregar Gaseosa (queda pending) y cobrar directo -> red de seguridad descuenta stock y libera lock
+        app(CashShiftService::class)->openShift($admin->id, 100000);
+
         $component->call('selectProduct', $gaseosaProduct->id)
             ->call('openCheckoutModal')
             ->set('paymentMethod', 'Nequi')

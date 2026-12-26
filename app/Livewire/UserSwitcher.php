@@ -34,9 +34,14 @@ class UserSwitcher extends Component
     public function render()
     {
         $users = User::query()
-            ->whereIn('email', ['admin@pos.local', 'mesero1@pos.local'])
-            ->orderBy('id')
-            ->get();
+            ->whereIn('email', ['admin@pos.local', 'cajera@pos.local', 'mesero1@pos.local'])
+            ->get()
+            ->sortBy(fn (User $u) => match ($u->role) {
+                'admin' => 0,
+                'cajero' => 1,
+                default => 2,
+            })
+            ->values();
 
         if ($users->isEmpty()) {
             $users = User::query()->orderBy('id')->get();

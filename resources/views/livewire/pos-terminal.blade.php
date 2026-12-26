@@ -32,7 +32,16 @@
             </div>
         </div>
 
-        @if ($statusNotice)
+        @if ($showNoShiftAlert)
+            <div class="px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 text-xs sm:text-sm font-semibold flex flex-wrap items-center gap-3 shadow-xs">
+                <span>No hay un turno de caja abierto. Abre turno en Caja antes de cobrar.</span>
+                <a href="{{ route('cash.register') }}" wire:navigate
+                   class="px-3 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition">
+                    Ir a Caja &rarr;
+                </a>
+                <button wire:click="$set('showNoShiftAlert', false)" class="text-rose-700 dark:text-rose-300 font-bold cursor-pointer">&times;</button>
+            </div>
+        @elseif ($statusNotice)
             <div class="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 text-xs sm:text-sm font-semibold flex items-center gap-3 shadow-xs">
                 <span>{{ $statusNotice }}</span>
                 <button wire:click="$set('statusNotice', null)" class="text-amber-700 dark:text-amber-300 font-bold cursor-pointer">&times;</button>
@@ -344,8 +353,8 @@
         </div>
     @endif
 
-    {{-- MODAL 3: Cobro de Mesa (Solo Admin) --}}
-    @if ($showCheckoutModal && $isAdmin)
+    {{-- MODAL 3: Cobro de Mesa (Admin y Cajero) --}}
+    @if ($showCheckoutModal && $canCharge)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
             <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-lg overflow-hidden">
                 <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">

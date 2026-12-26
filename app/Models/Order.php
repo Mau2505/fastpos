@@ -19,6 +19,7 @@ class Order extends Model
         'payment_details',
         'inventory_deducted',
         'user_id',
+        'cash_shift_id',
         'locked_by_user_id',
         'locked_at',
         'paid_at',
@@ -41,6 +42,11 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function cashShift(): BelongsTo
+    {
+        return $this->belongsTo(CashShift::class);
     }
 
     public function lockedBy(): BelongsTo
