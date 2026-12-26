@@ -6,6 +6,7 @@ use App\Models\Ingredient;
 use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -278,6 +279,60 @@ class InventoryDeductionService
             // Recalcular totales de la orden excluyendo ítems cancelados
             $lockedOrder->recalculateTotals();
             $item->refresh();
+        });
+    }
+
+    /**
+     * Anula toda una orden abierta: elimina ítems pendientes, cancela ítems en cocina
+     * (devolviendo al stock o reclasificando como merma) y libera/elimina la orden.
+     */
+    public function cancelEntireOrder(Order $order, string $resolution = 'restock', ?string $reason = null): void
+    {
+        if (! in_array($resolution, ['restock', 'waste'], true)) {
+            throw new InvalidArgumentException("Resolución inválida '{$resolution}'. Solo se permite 'restock' o 'waste'.");
+        }
+
+        DB::transaction(function () use ($order, $resolution, $reason): void {
+            /** @var Order $lockedOrder */
+            $lockedOrder = Order::query()
+                ->whereKey($order->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedOrder->status !== 'open') {
+                throw new DomainException('Solo se pueden anular órdenes que estén abiertas.');
+            }
+
+            $activeItems = $lockedOrder->items()
+                ->whereIn('status', ['pending', 'sent'])
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($activeItems as $item) {
+                if ($item->status === 'pending' && ! $item->inventory_deducted) {
+                    $item->delete();
+                } elseif ($item->status === 'sent') {
+                    $this->cancelOrderItem($item, $resolution, $reason);
+                }
+            }
+
+            // Si no quedaron registros históricos en order_items, eliminar la orden fantasma
+            if ($lockedOrder->items()->count() === 0) {
+                $lockedOrder->delete();
+
+                return;
+            }
+
+            // Si conserva ítems cancelados para auditoría/Kardex, marcar la orden como cancelled y liberar candado
+            $lockedOrder->forceFill([
+                'status' => 'cancelled',
+                'subtotal' => 0,
+                'total' => 0,
+                'locked_by_user_id' => null,
+                'locked_at' => null,
+            ])->save();
+
+            $order->refresh();
         });
     }
 

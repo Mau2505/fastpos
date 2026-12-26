@@ -98,10 +98,11 @@ class PosWorkflowTest extends TestCase
             ->assertSet('showKitchenModal', false)
             ->assertSee('No hay platillos nuevos por enviar a cocina.');
 
-        // 3. Cancelar el ítem 'sent' abre modal; resolver como 'restock' devuelve 200g
+        // 3. Agregar Gaseosa (queda pending) y cancelar el ítem 'sent' de Papas con 'restock' (devuelve 200g)
         $sentItem = OrderItem::where('order_id', $order->id)->firstOrFail();
 
-        $component->call('requestRemoveItem', $sentItem->id)
+        $component->call('selectProduct', $gaseosaProduct->id)
+            ->call('requestRemoveItem', $sentItem->id)
             ->assertSet('showCancelModal', true)
             ->set('cancellationReason', 'Pedido equivocado')
             ->call('resolveItemCancellation', 'restock')
@@ -110,13 +111,12 @@ class PosWorkflowTest extends TestCase
 
         $this->assertEquals(3000.0, (float) $papasIng->fresh()->current_stock);
         $this->assertSame('cancelled_restocked', $sentItem->fresh()->status);
-        $this->assertEquals(0.0, (float) $order->fresh()->total);
+        $this->assertEquals(4500.0, (float) $order->fresh()->total);
 
-        // 4. Abrir turno de caja, agregar Gaseosa (queda pending) y cobrar directo -> red de seguridad descuenta stock y libera lock
+        // 4. Abrir turno de caja y cobrar directo la Gaseosa pendiente -> red de seguridad descuenta stock y libera lock
         app(CashShiftService::class)->openShift($admin->id, 100000);
 
-        $component->call('selectProduct', $gaseosaProduct->id)
-            ->call('openCheckoutModal')
+        $component->call('openCheckoutModal')
             ->set('paymentMethod', 'Nequi')
             ->call('confirmPayment')
             ->assertSet('showReceiptModal', true)
@@ -288,5 +288,146 @@ class PosWorkflowTest extends TestCase
 
         $this->assertEquals(2800.0, (float) $papasIng->fresh()->current_stock);
         $this->assertSame(1, InventoryMovement::where('order_id', $order->id)->count());
+    }
+
+    public function test_removing_only_pending_item_deletes_order_and_frees_table(): void
+    {
+        $mesero = User::where('email', 'mesero1@pos.local')->firstOrFail();
+        $gaseosa = Product::where('name', 'Gaseosa 400ml')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 7',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $mesero->id,
+        ]);
+
+        $component = Livewire::actingAs($mesero)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $gaseosa->id);
+
+        $pendingItem = OrderItem::where('order_id', $order->id)->firstOrFail();
+
+        $component->call('requestRemoveItem', $pendingItem->id)
+            ->assertRedirect(route('pos.tables'));
+
+        $this->assertDatabaseMissing('orders', ['id' => $order->id]);
+    }
+
+    public function test_cancelling_last_sent_item_marks_order_cancelled_and_frees_table(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papasProduct = Product::where('name', 'Porción de Papas')->firstOrFail();
+        $papasIng = Ingredient::where('name', 'Papas a la Francesa')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 9',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        $component = Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papasProduct->id)
+            ->call('sendToKitchen')
+            ->call('closeKitchenModal');
+
+        $sentItem = OrderItem::where('order_id', $order->id)->firstOrFail();
+
+        $component->call('requestRemoveItem', $sentItem->id)
+            ->set('cancellationReason', 'Cliente desistió')
+            ->call('resolveItemCancellation', 'restock')
+            ->assertRedirect(route('pos.tables'));
+
+        $order->refresh();
+        $this->assertSame('cancelled', $order->status);
+        $this->assertEquals(0.0, (float) $order->total);
+        $this->assertNull($order->locked_by_user_id);
+        $this->assertEquals(3000.0, (float) $papasIng->fresh()->current_stock);
+    }
+
+    public function test_cancel_entire_order_fails_with_invalid_admin_pin_and_keeps_order_open(): void
+    {
+        $cajera = User::where('email', 'cajera@pos.local')->firstOrFail();
+        $papasProduct = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 10',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $cajera->id,
+        ]);
+
+        Livewire::actingAs($cajera)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papasProduct->id)
+            ->call('sendToKitchen')
+            ->call('closeKitchenModal')
+            ->call('openCancelOrderModal')
+            ->assertSet('showCancelOrderModal', true)
+            ->set('cancelOrderReason', 'Error de mesa')
+            ->set('cancelOrderResolution', 'restock')
+            ->set('cancelOrderAdminPin', '2222') // PIN de cajera, no admin
+            ->call('confirmCancelEntireOrder')
+            ->assertSet('showCancelOrderModal', true)
+            ->assertSee('PIN de administrador inválido');
+
+        $this->assertSame('open', $order->fresh()->status);
+    }
+
+    public function test_cancel_entire_order_with_valid_admin_pin_restocks_cancels_unlocks_and_redirects(): void
+    {
+        $cajera = User::where('email', 'cajera@pos.local')->firstOrFail();
+        $papasProduct = Product::where('name', 'Porción de Papas')->firstOrFail();
+        $gaseosaProduct = Product::where('name', 'Gaseosa 400ml')->firstOrFail();
+        $papasIng = Ingredient::where('name', 'Papas a la Francesa')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 11',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $cajera->id,
+        ]);
+
+        // 1 ítem en cocina (200g papas descontados -> 2800g) + 1 ítem pendiente (gaseosa)
+        $component = Livewire::actingAs($cajera)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papasProduct->id)
+            ->call('sendToKitchen')
+            ->call('closeKitchenModal')
+            ->call('selectProduct', $gaseosaProduct->id);
+
+        $this->assertEquals(2800.0, (float) $papasIng->fresh()->current_stock);
+
+        $component->call('openCancelOrderModal')
+            ->set('cancelOrderReason', 'Cliente se retiró')
+            ->set('cancelOrderResolution', 'restock')
+            ->set('cancelOrderAdminPin', '1111') // PIN válido de Dueña Admin
+            ->call('confirmCancelEntireOrder')
+            ->assertDispatched('inventory-updated')
+            ->assertRedirect(route('pos.tables'));
+
+        $order->refresh();
+        $this->assertSame('cancelled', $order->status);
+        $this->assertEquals(0.0, (float) $order->subtotal);
+        $this->assertEquals(0.0, (float) $order->total);
+        $this->assertNull($order->locked_by_user_id);
+
+        // El ítem pendiente fue eliminado; el ítem enviado fue devuelto al stock (3000g) con firma del admin
+        $this->assertSame(1, $order->items()->count());
+        $this->assertEquals(3000.0, (float) $papasIng->fresh()->current_stock);
+        $this->assertDatabaseHas('inventory_movements', [
+            'order_id' => $order->id,
+            'ingredient_id' => $papasIng->id,
+            'type' => 'adjustment',
+            'quantity' => 200.00,
+            'stock_after' => 3000.00,
+            'reason' => 'Devolución sin preparar: Cliente se retiró (Autorizado por: Dueña Admin)',
+        ]);
     }
 }

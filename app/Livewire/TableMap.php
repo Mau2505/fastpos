@@ -180,18 +180,33 @@ class TableMap extends Component
 
     public function render()
     {
-        // Red de seguridad anti-mesas fantasma: limpiar órdenes abiertas con 0 ítems y bloqueo expirado (>3 min)
+        // Red de seguridad anti-mesas fantasma: limpiar órdenes abiertas sin ítems activos y bloqueo expirado (>3 min)
         $expirationThreshold = now()->subMinutes(Order::LOCK_TTL_MINUTES);
-        Order::query()
+        $staleOrders = Order::query()
             ->where('status', 'open')
-            ->doesntHave('items')
+            ->whereDoesntHave('items', fn ($q) => $q->whereIn('status', ['pending', 'sent']))
             ->where(function ($q) use ($expirationThreshold): void {
                 $q->where('locked_at', '<=', $expirationThreshold)
                     ->orWhere(function ($q2) use ($expirationThreshold): void {
                         $q2->whereNull('locked_at')->where('created_at', '<=', $expirationThreshold);
                     });
             })
-            ->delete();
+            ->withCount('items')
+            ->get();
+
+        foreach ($staleOrders as $staleOrder) {
+            if ($staleOrder->items_count === 0) {
+                $staleOrder->delete();
+            } else {
+                $staleOrder->forceFill([
+                    'status' => 'cancelled',
+                    'subtotal' => 0,
+                    'total' => 0,
+                    'locked_by_user_id' => null,
+                    'locked_at' => null,
+                ])->save();
+            }
+        }
 
         $settings = BusinessSetting::current();
         $currentUserId = Auth::id();
@@ -199,8 +214,13 @@ class TableMap extends Component
         $currentUser = Auth::user();
         $isAdmin = $currentUser?->isAdmin() ?? false;
 
+        // Mostrar como ocupadas únicamente órdenes abiertas con ítems activos o editándose activamente dentro del TTL
         $openOrders = Order::query()
             ->where('status', 'open')
+            ->where(function ($q) use ($expirationThreshold): void {
+                $q->whereHas('items', fn ($iq) => $iq->whereIn('status', ['pending', 'sent']))
+                    ->orWhere('locked_at', '>', $expirationThreshold);
+            })
             ->with('lockedBy')
             ->withSum([
                 'items as active_items_qty' => fn ($q) => $q->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted']),

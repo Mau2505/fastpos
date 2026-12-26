@@ -55,7 +55,7 @@ class PosTerminal extends Component
 
     public string $modalNotes = '';
 
-    // Estado del modal de cancelación (Devolución vs. Merma)
+    // Estado del modal de cancelación de ítem (Devolución vs. Merma)
     public bool $showCancelModal = false;
 
     public ?int $cancelItemId = null;
@@ -65,6 +65,17 @@ class PosTerminal extends Component
     public string $adminAuthPin = '';
 
     public ?string $cancelError = null;
+
+    // Estado del modal de anulación total de la venta (requiere siempre PIN Admin)
+    public bool $showCancelOrderModal = false;
+
+    public string $cancelOrderReason = '';
+
+    public string $cancelOrderResolution = 'restock';
+
+    public string $cancelOrderAdminPin = '';
+
+    public ?string $cancelOrderError = null;
 
     // Mostrar/ocultar sección de ítems cancelados en el ticket
     public bool $showCancelledItems = false;
@@ -362,15 +373,15 @@ class PosTerminal extends Component
         $this->order->refresh();
     }
 
-    public function decrementItem(int $itemId): void
+    public function decrementItem(int $itemId)
     {
         if ($this->order->status !== 'open') {
-            return;
+            return null;
         }
 
         $item = $this->order->items()->where('status', 'pending')->find($itemId);
         if (! $item) {
-            return;
+            return null;
         }
 
         if ($item->quantity <= 1) {
@@ -383,21 +394,23 @@ class PosTerminal extends Component
 
         $this->order->recalculateTotals();
         $this->order->refresh();
+
+        return $this->releaseEmptyOrderIfNeeded();
     }
 
     /**
      * Si el ítem está 'pending' se elimina directo de BD sin tocar inventario.
      * Si ya está 'sent' (en cocina), abre el Modal de Cancelación (Devolución vs. Merma).
      */
-    public function requestRemoveItem(int $itemId): void
+    public function requestRemoveItem(int $itemId)
     {
         if ($this->order->status !== 'open') {
-            return;
+            return null;
         }
 
         $item = $this->order->items()->find($itemId);
         if (! $item) {
-            return;
+            return null;
         }
 
         if ($item->status === 'pending' && ! $item->inventory_deducted) {
@@ -405,7 +418,7 @@ class PosTerminal extends Component
             $this->order->recalculateTotals();
             $this->order->refresh();
 
-            return;
+            return $this->releaseEmptyOrderIfNeeded();
         }
 
         if ($item->status === 'sent') {
@@ -415,6 +428,8 @@ class PosTerminal extends Component
             $this->cancelError = null;
             $this->showCancelModal = true;
         }
+
+        return null;
     }
 
     public function closeCancelModal(): void
@@ -426,38 +441,29 @@ class PosTerminal extends Component
         $this->cancelError = null;
     }
 
-    public function resolveItemCancellation(string $resolution, InventoryDeductionService $deductionService): void
+    public function resolveItemCancellation(string $resolution, InventoryDeductionService $deductionService)
     {
         if (! $this->cancelItemId || $this->order->status !== 'open') {
-            return;
+            return null;
         }
 
         $item = $this->order->items()->find($this->cancelItemId);
         if (! $item) {
             $this->closeCancelModal();
 
-            return;
+            return null;
         }
 
         $reason = trim($this->cancellationReason);
 
         if (! Auth::user()?->isAdmin()) {
-            $pin = trim($this->adminAuthPin);
-
-            /** @var User|null $authorizer */
-            $authorizer = strlen($pin) === 4 && ctype_digit($pin)
-                ? User::query()
-                    ->where('role', 'admin')
-                    ->where('is_active', true)
-                    ->get()
-                    ->first(fn (User $admin): bool => $admin->verifyPin($pin))
-                : null;
+            $authorizer = $this->findActiveAdminByPin($this->adminAuthPin);
 
             if (! $authorizer) {
                 $this->cancelError = 'PIN de administrador inválido. Se requiere autorización para anular platos en cocina.';
                 $this->adminAuthPin = '';
 
-                return;
+                return null;
             }
 
             $authTag = "(Autorizado por: {$authorizer->name})";
@@ -474,6 +480,128 @@ class PosTerminal extends Component
             : 'Ítem cancelado: registrado como merma en el Kardex.';
 
         $this->dispatch('inventory-updated');
+
+        return $this->releaseEmptyOrderIfNeeded();
+    }
+
+    public function openCancelOrderModal(): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $hasActive = $this->order->items()->whereIn('status', ['pending', 'sent'])->exists();
+        if (! $hasActive) {
+            return;
+        }
+
+        $this->cancelOrderReason = '';
+        $this->cancelOrderResolution = 'restock';
+        $this->cancelOrderAdminPin = '';
+        $this->cancelOrderError = null;
+        $this->showCancelOrderModal = true;
+    }
+
+    public function closeCancelOrderModal(): void
+    {
+        $this->showCancelOrderModal = false;
+        $this->cancelOrderReason = '';
+        $this->cancelOrderResolution = 'restock';
+        $this->cancelOrderAdminPin = '';
+        $this->cancelOrderError = null;
+    }
+
+    public function confirmCancelEntireOrder(InventoryDeductionService $deductionService)
+    {
+        if ($this->order->status !== 'open') {
+            return null;
+        }
+
+        $reason = trim($this->cancelOrderReason);
+        if (mb_strlen($reason) < 3) {
+            $this->cancelOrderError = 'Ingresa un motivo claro para anular la venta.';
+
+            return null;
+        }
+
+        $hasSentItems = $this->order->items()->where('status', 'sent')->exists();
+        $resolution = $hasSentItems ? $this->cancelOrderResolution : 'restock';
+
+        if (! in_array($resolution, ['restock', 'waste'], true)) {
+            $this->cancelOrderError = 'Selecciona si los platos en cocina vuelven al stock o se registran como merma.';
+
+            return null;
+        }
+
+        // SIEMPRE exigir PIN de un administrador activo para anulación total
+        $authorizer = $this->findActiveAdminByPin($this->cancelOrderAdminPin);
+        if (! $authorizer) {
+            $this->cancelOrderError = 'PIN de administrador inválido. No se anuló la venta.';
+            $this->cancelOrderAdminPin = '';
+
+            return null;
+        }
+
+        $tableName = $this->order->table_name;
+        $fullReason = "{$reason} (Autorizado por: {$authorizer->name})";
+
+        $deductionService->cancelEntireOrder($this->order, $resolution, $fullReason);
+
+        $this->closeCancelOrderModal();
+        $this->dispatch('inventory-updated');
+        session()->flash('pos_alert', "Venta de {$tableName} anulada correctamente.");
+
+        return $this->redirectRoute('pos.tables', navigate: true);
+    }
+
+    protected function findActiveAdminByPin(string $rawPin): ?User
+    {
+        $pin = trim($rawPin);
+        if (strlen($pin) !== 4 || ! ctype_digit($pin)) {
+            return null;
+        }
+
+        return User::query()
+            ->where('role', 'admin')
+            ->where('is_active', true)
+            ->get()
+            ->first(fn (User $admin): bool => $admin->verifyPin($pin));
+    }
+
+    /**
+     * Si la orden abierta queda con 0 ítems activos, la elimina (si no tiene historial)
+     * o la marca como 'cancelled' y libera la mesa redirigiendo a /.
+     */
+    protected function releaseEmptyOrderIfNeeded()
+    {
+        if ($this->order->status !== 'open') {
+            return null;
+        }
+
+        $activeCount = $this->order->items()
+            ->whereIn('status', ['pending', 'sent'])
+            ->count();
+
+        if ($activeCount > 0) {
+            return null;
+        }
+
+        $tableName = $this->order->table_name;
+
+        if ($this->order->items()->count() === 0) {
+            $this->order->delete();
+        } else {
+            $this->order->forceFill([
+                'status' => 'cancelled',
+                'subtotal' => 0,
+                'total' => 0,
+            ])->save();
+            $this->order->releaseLock();
+        }
+
+        session()->flash('pos_alert', "Mesa liberada ({$tableName}).");
+
+        return $this->redirectRoute('pos.tables', navigate: true);
     }
 
     public function sendToKitchen(InventoryDeductionService $deductionService): void
@@ -676,9 +804,21 @@ class PosTerminal extends Component
         if ($this->order->status === 'open') {
             $this->order->releaseLock($currentUserId);
 
-            // Si la mesa se abrió pero quedó sin ningún ítem, limpiarla
-            if ($this->order->items()->count() === 0) {
-                $this->order->delete();
+            $activeCount = $this->order->items()
+                ->whereIn('status', ['pending', 'sent'])
+                ->count();
+
+            if ($activeCount === 0) {
+                if ($this->order->items()->count() === 0) {
+                    $this->order->delete();
+                } else {
+                    $this->order->forceFill([
+                        'status' => 'cancelled',
+                        'subtotal' => 0,
+                        'total' => 0,
+                    ])->save();
+                    $this->order->releaseLock();
+                }
             }
         }
 
@@ -732,6 +872,7 @@ class PosTerminal extends Component
 
         $hasOpenModal = $this->showModifierModal
             || $this->showCancelModal
+            || $this->showCancelOrderModal
             || $this->showCheckoutModal
             || $this->showKitchenModal
             || $this->showReceiptModal;

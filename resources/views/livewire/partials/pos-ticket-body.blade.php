@@ -168,6 +168,14 @@
                     Volver a Mesas
                 </button>
             @endif
+
+            @if ($pendingCount > 0 || $sentCount > 0)
+                <button type="button"
+                        wire:click="openCancelOrderModal"
+                        class="w-full px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 text-rose-700 dark:text-rose-300 hover:text-white border border-rose-200 dark:border-rose-800/70 font-semibold text-xs transition cursor-pointer">
+                    Anular venta
+                </button>
+            @endif
         </div>
     @else
         <button wire:click="$set('showReceiptModal', true)"

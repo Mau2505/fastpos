@@ -373,6 +373,94 @@
         </div>
     @endif
 
+    {{-- MODAL 2B: Anulación Total de la Venta (Requiere SIEMPRE PIN Admin) --}}
+    @if ($showCancelOrderModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-rose-700 text-white flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold">Anular Toda la Venta</h2>
+                        <p class="text-xs text-rose-100">{{ $order->table_name }} · {{ $activeItems->sum('quantity') }} platillo(s) activo(s)</p>
+                    </div>
+                    <button wire:click="closeCancelOrderModal" class="text-rose-200 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <form wire:submit="confirmCancelEntireOrder" class="p-6 space-y-4">
+                    <div class="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#121418] border border-stone-200 dark:border-stone-800 text-xs text-stone-600 dark:text-stone-400 space-y-1">
+                        <div class="flex justify-between">
+                            <span>Ítems por enviar (pendientes):</span>
+                            <span class="font-mono font-bold text-stone-900 dark:text-stone-100">{{ $pendingCount }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Ítems en cocina (descontados):</span>
+                            <span class="font-mono font-bold text-amber-700 dark:text-amber-400">{{ $sentCount }}</span>
+                        </div>
+                        <div class="flex justify-between pt-1 border-t border-stone-200 dark:border-stone-800">
+                            <span>Total actual a anular:</span>
+                            <span class="font-mono font-bold tabular-nums text-rose-600 dark:text-rose-400">{{ $settings->formatMoney($order->total) }}</span>
+                        </div>
+                    </div>
+
+                    @if ($cancelOrderError)
+                        <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-bold">
+                            {{ $cancelOrderError }}
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
+                            Motivo de anulación (obligatorio)
+                        </label>
+                        <input type="text" wire:model="cancelOrderReason"
+                               placeholder="Ej: Cliente se retiró, error de mesa..."
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    </div>
+
+                    @if ($sentCount > 0)
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                                Destino de platos ya enviados a cocina
+                            </label>
+                            <div class="grid grid-cols-1 gap-2">
+                                <button type="button" wire:click="$set('cancelOrderResolution', 'restock')"
+                                        class="text-left px-3.5 py-2.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer {{ $cancelOrderResolution === 'restock' ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-800 dark:text-emerald-200' : 'bg-white dark:bg-[#121418] border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300' }}">
+                                    Devolución (No se preparó - Devuelve al stock)
+                                </button>
+                                <button type="button" wire:click="$set('cancelOrderResolution', 'waste')"
+                                        class="text-left px-3.5 py-2.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer {{ $cancelOrderResolution === 'waste' ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-500 text-rose-800 dark:text-rose-200' : 'bg-white dark:bg-[#121418] border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300' }}">
+                                    Merma (Ya se cocinó - Registrar pérdida)
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 space-y-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                            PIN de Administrador (4 dígitos)
+                        </label>
+                        <input type="password" inputmode="numeric" maxlength="4" wire:model="cancelOrderAdminPin"
+                               placeholder="••••"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-base font-mono font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        <p class="text-[11px] text-amber-800 dark:text-amber-400">
+                            Confirmación obligatoria de administrador para anular toda la orden y liberar la mesa.
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2.5 pt-2">
+                        <button type="button" wire:click="closeCancelOrderModal"
+                                class="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                            Volver
+                        </button>
+                        <button type="submit"
+                                class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                            Confirmar Anulación Total
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
     {{-- MODAL 3: Cobro de Mesa (Admin y Cajero) --}}
     @if ($showCheckoutModal && $canCharge)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
