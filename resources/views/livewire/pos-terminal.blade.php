@@ -1,0 +1,589 @@
+@php
+    $logoUrl = $settings->logoUrl();
+@endphp
+<div class="pb-20 lg:pb-0">
+    {{-- Barra superior contextual de la mesa --}}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex items-center gap-3">
+            <button wire:click="backToTables"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 text-sm font-semibold shadow-xs transition cursor-pointer">
+                &larr; Volver a Mesas
+            </button>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-stone-900 dark:text-stone-100 leading-tight flex items-center gap-2">
+                    <span>{{ $order->table_name }}</span>
+                    <span class="text-xs font-mono font-bold text-stone-400 bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 px-2 py-0.5 rounded-md">#{{ $order->id }}</span>
+                </h1>
+                <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                    Estado:
+                    @if ($order->status === 'open')
+                        <span class="font-bold text-amber-600 dark:text-amber-400">En curso</span>
+                    @elseif ($order->status === 'paid')
+                        <span class="font-bold text-emerald-600 dark:text-emerald-400">Pagada</span>
+                    @else
+                        <span class="font-bold text-rose-600 dark:text-rose-400">Cancelada</span>
+                    @endif
+                </p>
+            </div>
+        </div>
+
+        @if ($statusNotice)
+            <div class="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 text-xs sm:text-sm font-semibold flex items-center gap-3 shadow-xs">
+                <span>{{ $statusNotice }}</span>
+                <button wire:click="$set('statusNotice', null)" class="text-amber-700 dark:text-amber-300 font-bold cursor-pointer">&times;</button>
+            </div>
+        @endif
+    </div>
+
+    {{-- Layout 2 Columnas: 65% Catálogo / 35% Ticket (oculto en móvil, accesible por Bottom Sheet) --}}
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {{-- Columna Izquierda (65% ~ 8/12) --}}
+        <div class="lg:col-span-8 space-y-4">
+            {{-- Buscador rápido de productos --}}
+            <div class="relative">
+                <input type="search" wire:model.live.debounce.200ms="productSearch"
+                       placeholder="Buscar platillo, bebida o postre..."
+                       class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 text-sm shadow-xs focus:outline-none focus:ring-2 focus:ring-orange-500">
+            </div>
+
+            {{-- Tabs de Categorías (deslizables horizontalmente en móvil) --}}
+            <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
+                <button wire:click="selectCategory(null)"
+                        class="px-4 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap active:scale-95 transition cursor-pointer {{ $selectedCategoryId === null ? 'bg-[#121417] dark:bg-orange-600 text-white shadow-sm' : 'bg-white dark:bg-[#181B20] text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800' }}">
+                    Todos
+                </button>
+                @foreach ($categories as $category)
+                    <button wire:click="selectCategory({{ $category->id }})"
+                            class="px-4 py-2.5 rounded-full text-sm font-semibold whitespace-nowrap active:scale-95 transition cursor-pointer {{ $selectedCategoryId === $category->id ? 'bg-orange-600 text-white shadow-sm' : 'bg-white dark:bg-[#181B20] text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800' }}">
+                        {{ $category->name }}
+                    </button>
+                @endforeach
+            </div>
+
+            {{-- Cuadrícula de Platillos --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+                @forelse ($products as $product)
+                    @php $isModifiable = $product->hasModifiableRecipe(); @endphp
+                    <div class="group relative rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 hover:border-orange-500 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between min-h-[154px] overflow-hidden">
+                        <button type="button"
+                                wire:click="selectProduct({{ $product->id }})"
+                                @disabled($order->status !== 'open')
+                                class="flex-1 text-left p-4 sm:p-5 active:scale-[0.98] transition cursor-pointer flex flex-col justify-between disabled:opacity-60 disabled:cursor-not-allowed">
+                            <div>
+                                <div class="flex items-start justify-between gap-2 pr-7">
+                                    <h3 class="font-bold text-stone-900 dark:text-stone-100 text-base leading-snug group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
+                                        {{ $product->name }}
+                                    </h3>
+                                </div>
+                                @if ($isModifiable)
+                                    <span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60">
+                                        Modificable
+                                    </span>
+                                @else
+                                    <span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                                        1 toque
+                                    </span>
+                                @endif
+                                @if ($product->description)
+                                    <p class="text-xs text-stone-500 dark:text-stone-400 mt-1.5 line-clamp-2">{{ $product->description }}</p>
+                                @endif
+                            </div>
+
+                            <div class="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
+                                <span class="text-lg font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">{{ $settings->formatMoney($product->price) }}</span>
+                                <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-stone-100 dark:bg-[#121418] text-stone-800 dark:text-stone-200 font-bold text-lg group-hover:bg-orange-600 group-hover:text-white transition">
+                                    +
+                                </span>
+                            </div>
+                        </button>
+
+                        {{-- Botón rápido ⚙️ para notas/extras manuales en productos simples --}}
+                        @if (! $isModifiable && $order->status === 'open')
+                            <button type="button"
+                                    wire:click.stop="customizeProduct({{ $product->id }})"
+                                    title="Agregar nota o extras"
+                                    class="absolute top-3 right-3 w-8 h-8 rounded-lg bg-stone-100 dark:bg-[#121418] hover:bg-orange-100 dark:hover:bg-orange-950/60 text-stone-500 hover:text-orange-600 flex items-center justify-center text-sm transition cursor-pointer">
+                                &#9881;&#65039;
+                            </button>
+                        @endif
+                    </div>
+                @empty
+                    <div class="col-span-full bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200 dark:border-stone-800 p-10 text-center text-stone-400 text-sm">
+                        No se encontraron platillos con esa búsqueda.
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
+        {{-- Columna Derecha (Desktop >= lg): Ticket en Vivo --}}
+        <div class="hidden lg:block lg:col-span-4 bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden lg:sticky lg:top-20">
+            @include('livewire.partials.pos-ticket-body')
+        </div>
+    </div>
+
+    {{-- BARRA INFERIOR FIJA EN MÓVIL (< lg) tipo App de Delivery --}}
+    @if ($order->status === 'open')
+        <div class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#121417] text-white border-t border-white/10 px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+            <div>
+                <div class="text-[11px] text-stone-400 font-semibold">
+                    <span class="font-mono font-bold text-white">{{ $activeItems->sum('quantity') }}</span> ítem(s) · {{ $order->table_name }}
+                </div>
+                <div class="text-lg font-mono font-bold tabular-nums text-orange-400 leading-tight">
+                    {{ $settings->formatMoney($order->total) }}
+                </div>
+            </div>
+            <button type="button"
+                    wire:click="$set('showMobileTicket', true)"
+                    class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+                Ver Pedido / Enviar
+            </button>
+        </div>
+    @endif
+
+    {{-- BOTTOM SHEET MÓVIL (< lg) con el Ticket Completo --}}
+    @if ($showMobileTicket)
+        <div class="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-stone-950/70 backdrop-blur-xs">
+            <div class="bg-white dark:bg-[#181B20] rounded-t-3xl shadow-2xl border-t border-stone-200 dark:border-stone-800 max-h-[88vh] flex flex-col overflow-hidden">
+                <div class="px-5 py-3 bg-[#121417] text-white flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Resumen del Pedido</span>
+                    <button wire:click="$set('showMobileTicket', false)"
+                            class="px-3 py-1 rounded-lg bg-white/10 text-white text-xs font-bold cursor-pointer">
+                        Cerrar &times;
+                    </button>
+                </div>
+                <div class="overflow-y-auto">
+                    @include('livewire.partials.pos-ticket-body')
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 1: Modificadores de Receta y Extras --}}
+    @if ($showModifierModal && $modalProduct)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold">{{ $modalProduct->name }}</h2>
+                        <p class="text-xs text-stone-400 font-mono">Precio base: {{ $settings->formatMoney($modalProduct->price) }}</p>
+                    </div>
+                    <button wire:click="closeModifierModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-6 overflow-y-auto space-y-6">
+                    <div class="flex items-center justify-between bg-[#F6F4EF] dark:bg-[#121418] px-4 py-3 rounded-xl border border-stone-200 dark:border-stone-800">
+                        <span class="font-bold text-sm text-stone-800 dark:text-stone-200">Cantidad de unidades</span>
+                        <div class="flex items-center gap-3">
+                            <button wire:click="$set('modalQuantity', {{ max(1, $modalQuantity - 1) }})"
+                                    class="w-9 h-9 rounded-lg bg-white dark:bg-[#181B20] border border-stone-300 dark:border-stone-700 font-bold text-lg hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 transition cursor-pointer">&minus;</button>
+                            <span class="w-8 text-center font-mono font-bold text-lg">{{ $modalQuantity }}</span>
+                            <button wire:click="$set('modalQuantity', {{ $modalQuantity + 1 }})"
+                                    class="w-9 h-9 rounded-lg bg-white dark:bg-[#181B20] border border-stone-300 dark:border-stone-700 font-bold text-lg hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 transition cursor-pointer">+</button>
+                        </div>
+                    </div>
+
+                    @if ($modalProduct->recipes->isNotEmpty())
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">Ingredientes de la Receta</h3>
+                            <div class="space-y-2.5">
+                                @foreach ($modalProduct->recipes as $recipe)
+                                    @php
+                                        $ing = $recipe->ingredient;
+                                        $isRemoved = ! empty($removedIngredientIds[$ing->id]);
+                                        $groupPeers = $ing->substitution_group
+                                            ? ($substitutionGroups->get($ing->substitution_group) ?? collect())->where('id', '!=', $ing->id)
+                                            : collect();
+                                    @endphp
+                                    <div class="p-3.5 rounded-xl border {{ $isRemoved ? 'bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800' : 'bg-white dark:bg-[#121418] border-stone-200 dark:border-stone-800' }} flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                        <div>
+                                            <div class="font-bold text-sm {{ $isRemoved ? 'line-through text-rose-700 dark:text-rose-400' : 'text-stone-900 dark:text-stone-100' }}">
+                                                {{ $ing->name }}
+                                            </div>
+                                            <div class="text-xs text-stone-500 dark:text-stone-400">
+                                                Receta: <span class="font-mono">{{ rtrim(rtrim(number_format((float) $recipe->quantity, 2, '.', ''), '0'), '.') }} {{ $ing->unit }}</span>
+                                                @if ($ing->substitution_group)
+                                                    · Grupo: <span class="font-semibold text-orange-600 dark:text-orange-400">{{ $ing->substitution_group }}</span>
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            @if ($groupPeers->isNotEmpty() && ! $isRemoved)
+                                                <select wire:model.live="swappedIngredients.{{ $ing->id }}"
+                                                        class="text-xs font-semibold rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                                    <option value="">Cambiar por...</option>
+                                                    @foreach ($groupPeers as $peer)
+                                                        <option value="{{ $peer->id }}">{{ $peer->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                            @endif
+
+                                            @if ($recipe->is_removable)
+                                                <button wire:click="toggleRemoveIngredient({{ $ing->id }})"
+                                                        class="px-3 py-2 rounded-lg text-xs font-bold active:scale-95 transition cursor-pointer {{ $isRemoved ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-rose-100 hover:text-rose-700' }}">
+                                                    {{ $isRemoved ? 'Quitado (Restaurar)' : 'Quitar' }}
+                                                </button>
+                                            @else
+                                                <span class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400">
+                                                    Base fija
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($extras->isNotEmpty())
+                        <div>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">Extras (+)</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                @foreach ($extras as $extra)
+                                    @php $qty = $extraQuantities[$extra->id] ?? 0; @endphp
+                                    <div class="p-3 rounded-xl border {{ $qty > 0 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-700' : 'bg-white dark:bg-[#121418] border-stone-200 dark:border-stone-800' }} flex items-center justify-between gap-2">
+                                        <div>
+                                            <div class="font-bold text-sm text-stone-900 dark:text-stone-100">{{ $extra->name }}</div>
+                                            <div class="text-xs text-emerald-700 dark:text-emerald-400 font-mono font-semibold">
+                                                +{{ $settings->formatMoney($extra->extra_price) }}
+                                                <span class="text-stone-400 font-normal">({{ rtrim(rtrim(number_format((float) $extra->extra_quantity, 2, '.', ''), '0'), '.') }} {{ $extra->unit }})</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            @if ($qty > 0)
+                                                <button wire:click="decrementExtra({{ $extra->id }})"
+                                                        class="w-8 h-8 rounded-lg bg-white dark:bg-[#181B20] border border-emerald-300 dark:border-emerald-700 font-bold text-emerald-800 dark:text-emerald-300 active:scale-95 transition cursor-pointer">&minus;</button>
+                                                <span class="w-5 text-center font-mono font-bold text-sm text-emerald-900 dark:text-emerald-200">{{ $qty }}</span>
+                                            @endif
+                                            <button wire:click="incrementExtra({{ $extra->id }})"
+                                                    class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold transition cursor-pointer">+</button>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+                            Notas para cocina
+                        </label>
+                        <input type="text" wire:model="modalNotes"
+                               placeholder="Ej: Término medio, salsa aparte, partir a la mitad..."
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+                </div>
+
+                <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center justify-between gap-4">
+                    <div>
+                        <div class="text-xs text-stone-500 dark:text-stone-400">Total ítem</div>
+                        <div class="text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">{{ $settings->formatMoney($modalEstimatedTotal) }}</div>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <button wire:click="closeModifierModal"
+                                class="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                            Cancelar
+                        </button>
+                        <button wire:click="confirmAddProduct"
+                                class="px-6 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                            Agregar al Pedido
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 2: Cancelación de Ítem Enviado a Cocina --}}
+    @if ($showCancelModal && $cancelItem)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold">Cancelar Platillo en Cocina</h2>
+                        <p class="text-xs text-orange-400">{{ $cancelItem->quantity }}x {{ $cancelItem->product->name }}</p>
+                    </div>
+                    <button wire:click="closeCancelModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <p class="text-xs text-stone-600 dark:text-stone-400">
+                        Este platillo ya fue enviado a cocina y descontó inventario. Selecciona cómo registrar la cancelación:
+                    </p>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
+                            Motivo de cancelación
+                        </label>
+                        <input type="text" wire:model="cancellationReason"
+                               placeholder="Ej: Cliente cambió de opinión, se cayó el plato..."
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    </div>
+
+                    <div class="space-y-2.5 pt-1">
+                        <button wire:click="resolveItemCancellation('restock')"
+                                class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm shadow-xs transition cursor-pointer">
+                            Devolución (No se preparó - Devuelve al stock)
+                        </button>
+                        <button wire:click="resolveItemCancellation('waste')"
+                                class="w-full px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-sm shadow-xs transition cursor-pointer">
+                            Merma (Ya se cocinó - Registrar pérdida)
+                        </button>
+                        <button wire:click="closeCancelModal"
+                                class="w-full px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                            Volver sin cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 3: Cobro de Mesa (Solo Admin) --}}
+    @if ($showCheckoutModal && $isAdmin)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-lg overflow-hidden">
+                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold">Cobrar {{ $order->table_name }}</h2>
+                        <p class="text-xs text-stone-400 font-mono">Orden #{{ $order->id }}</p>
+                    </div>
+                    <button wire:click="closeCheckoutModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-6 space-y-5">
+                    <div class="text-center p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                        <div class="text-xs uppercase font-bold text-emerald-700 dark:text-emerald-400">Total a Pagar</div>
+                        <div class="text-3xl font-bold font-mono tabular-nums text-emerald-900 dark:text-emerald-200 mt-1">{{ $settings->formatMoney($order->total) }}</div>
+                    </div>
+
+                    @if ($checkoutError)
+                        <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                            {{ $checkoutError }}
+                        </div>
+                    @endif
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+                            Método de Pago
+                        </label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            @foreach (['Efectivo', 'Nequi', 'Daviplata', 'Datáfono', 'Pago Mixto'] as $method)
+                                <button wire:click="$set('paymentMethod', '{{ $method }}')"
+                                        class="px-3 py-2.5 rounded-xl text-xs font-bold border-2 active:scale-95 transition cursor-pointer {{ $paymentMethod === $method ? 'bg-orange-600 text-white border-orange-600' : 'bg-white dark:bg-[#121418] text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-stone-400' }}">
+                                    {{ $method }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    @if ($paymentMethod === 'Efectivo')
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold text-stone-600 dark:text-stone-400">Recibido con ({{ $settings->currency_code }})</label>
+                            <input type="number" wire:model.live="cashReceived" min="0" step="500"
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-base font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            @php
+                                $change = (float) ($cashReceived !== '' ? $cashReceived : 0) - (float) $order->total;
+                            @endphp
+                            <div class="flex items-center justify-between text-sm pt-1">
+                                <span class="text-stone-500 dark:text-stone-400">Cambio / Devuelta:</span>
+                                <span class="font-mono font-bold tabular-nums {{ $change >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
+                                    {{ $settings->formatMoney(max(0, $change)) }}
+                                </span>
+                            </div>
+                        </div>
+                    @elseif ($paymentMethod === 'Pago Mixto')
+                        <div class="space-y-3 bg-[#F6F4EF] dark:bg-[#121418] p-4 rounded-xl border border-stone-200 dark:border-stone-800">
+                            <div class="grid grid-cols-2 gap-2">
+                                <select wire:model="mixedMethod1" class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                                    <option value="Efectivo">Efectivo</option>
+                                    <option value="Nequi">Nequi</option>
+                                    <option value="Daviplata">Daviplata</option>
+                                    <option value="Datáfono">Datáfono</option>
+                                </select>
+                                <input type="number" wire:model="mixedAmount1" min="0" step="500" placeholder="Monto 1"
+                                       class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-mono font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select wire:model="mixedMethod2" class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                                    <option value="Nequi">Nequi</option>
+                                    <option value="Efectivo">Efectivo</option>
+                                    <option value="Daviplata">Daviplata</option>
+                                    <option value="Datáfono">Datáfono</option>
+                                </select>
+                                <input type="number" wire:model="mixedAmount2" min="0" step="500" placeholder="Monto 2"
+                                       class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-mono font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center justify-end gap-2.5">
+                    <button wire:click="closeCheckoutModal"
+                            class="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button wire:click="confirmPayment"
+                            class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                        Confirmar Cobro
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 4: Comanda Térmica de Cocina (80mm) --}}
+    @if ($showKitchenModal)
+        @php
+            $kitchenItems = $order->items->whereIn('id', $kitchenItemIds);
+        @endphp
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-sm overflow-hidden">
+                <div class="px-5 py-3 bg-[#121417] text-white flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Comanda Térmica 80mm</span>
+                    <button wire:click="closeKitchenModal" class="text-stone-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-5 bg-[#F6F4EF] dark:bg-[#0F1115] max-h-[65vh] overflow-y-auto">
+                    <div id="printable-kitchen-ticket" class="printable-ticket mx-auto bg-white border border-dashed border-stone-400 p-4 font-mono text-xs text-stone-950 space-y-3 shadow-xs">
+                        <div class="text-center border-b-2 border-dashed border-stone-900 pb-2.5">
+                            @if ($logoUrl)
+                                <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}" class="w-12 h-12 object-contain mx-auto mb-1.5 rounded-lg">
+                            @endif
+                            <div class="font-bold text-sm uppercase">{{ $settings->business_name }}</div>
+                            <div class="font-bold text-base tracking-wide mt-0.5">*** COMANDA COCINA ***</div>
+                            <div class="text-lg font-bold mt-1">{{ mb_strtoupper($order->table_name) }}</div>
+                            <div class="text-[11px] mt-0.5">Orden #{{ $order->id }} · {{ now()->format('d/m/Y h:i A') }}</div>
+                        </div>
+
+                        <div class="space-y-3 divide-y divide-dashed divide-stone-400">
+                            @foreach ($kitchenItems as $kItem)
+                                <div class="pt-2 first:pt-0">
+                                    <div class="text-base font-bold uppercase leading-tight">
+                                        {{ $kItem->quantity }}x {{ $kItem->product->name }}
+                                    </div>
+
+                                    @foreach ($kItem->modifiers as $mod)
+                                        @if ($mod->type === 'remove')
+                                            <div class="mt-1 text-sm font-bold uppercase bg-stone-900 text-white px-2 py-0.5">
+                                                *** SIN {{ mb_strtoupper($mod->originalIngredient?->name ?? '') }} ***
+                                            </div>
+                                        @elseif ($mod->type === 'swap')
+                                            <div class="mt-1 text-sm font-bold uppercase bg-stone-900 text-white px-2 py-0.5">
+                                                *** CAMBIO: {{ mb_strtoupper($mod->replacementIngredient?->name ?? '') }} ***
+                                            </div>
+                                        @elseif ($mod->type === 'extra')
+                                            <div class="mt-1 text-sm font-bold uppercase border-2 border-stone-900 px-2 py-0.5">
+                                                *** + EXTRA: {{ mb_strtoupper($mod->replacementIngredient?->name ?? '') }} ***
+                                            </div>
+                                        @endif
+                                    @endforeach
+
+                                    @if ($kItem->notes)
+                                        <div class="mt-1.5 text-xs font-bold uppercase border-l-4 border-stone-900 pl-2">
+                                            NOTA: {{ $kItem->notes }}
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="border-t-2 border-dashed border-stone-900 pt-2 text-center text-[11px] font-bold">
+                            --- INVENTARIO DESCONTADO ---
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-5 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center gap-2.5">
+                    <button onclick="window.print()"
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-900 dark:text-stone-100 font-semibold text-sm cursor-pointer">
+                        Imprimir Comanda
+                    </button>
+                    <button wire:click="backToTables"
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm cursor-pointer">
+                        Volver a Mesas
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 5: Recibo de Venta --}}
+    @if ($showReceiptModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div id="printable-receipt" class="printable-ticket p-6 bg-white font-mono text-sm text-stone-900 space-y-4">
+                    <div class="text-center border-b border-dashed border-stone-300 pb-3">
+                        @if ($logoUrl)
+                            <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}" class="w-12 h-12 object-contain mx-auto mb-1.5 rounded-lg">
+                        @endif
+                        <div class="text-lg font-bold uppercase">{{ $settings->business_name }}</div>
+                        <div class="text-xs text-stone-500">RECIBO DE VENTA</div>
+                        <div class="text-xs mt-1">
+                            Orden #{{ $order->id }} · {{ $order->table_name }}
+                        </div>
+                        <div class="text-xs text-stone-500">
+                            {{ $order->paid_at?->format('d/m/Y h:i A') ?? now()->format('d/m/Y h:i A') }}
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5 border-b border-dashed border-stone-300 pb-3">
+                        @foreach ($activeItems as $item)
+                            <div>
+                                <div class="flex justify-between font-bold">
+                                    <span>{{ $item->quantity }}x {{ $item->product->name }}</span>
+                                    <span class="tabular-nums">{{ $settings->formatMoney($item->line_total) }}</span>
+                                </div>
+                                @foreach ($item->modifiers as $mod)
+                                    <div class="text-xs pl-3 text-stone-600">
+                                        @if ($mod->type === 'remove')
+                                            - SIN {{ $mod->originalIngredient?->name }}
+                                        @elseif ($mod->type === 'swap')
+                                            * CAMBIO {{ $mod->originalIngredient?->name }} -> {{ $mod->replacementIngredient?->name }}
+                                        @elseif ($mod->type === 'extra')
+                                            + EXTRA {{ $mod->replacementIngredient?->name }} ({{ $settings->formatMoney($mod->extra_price) }})
+                                        @endif
+                                    </div>
+                                @endforeach
+                                @if ($item->notes)
+                                    <div class="text-xs pl-3 italic text-stone-600">Nota: {{ $item->notes }}</div>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="space-y-1 text-xs">
+                        <div class="flex justify-between text-base font-bold">
+                            <span>TOTAL PAGADO</span>
+                            <span class="tabular-nums">{{ $settings->formatMoney($order->total) }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Método de pago:</span>
+                            <span class="font-bold">{{ $order->payment_method }}</span>
+                        </div>
+                        @if (isset($order->payment_details['change']) && $order->payment_details['change'] > 0)
+                            <div class="flex justify-between">
+                                <span>Cambio:</span>
+                                <span class="font-bold tabular-nums">{{ $settings->formatMoney($order->payment_details['change']) }}</span>
+                            </div>
+                        @endif
+                        <div class="pt-2 text-center text-[11px] text-emerald-700 font-sans font-bold">
+                            &#10003; Pago confirmado e inventario sincronizado
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center justify-between gap-3">
+                    <button onclick="window.print()"
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-100 font-semibold text-sm cursor-pointer">
+                        Imprimir Recibo
+                    </button>
+                    <button wire:click="backToTables"
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm cursor-pointer">
+                        Volver a Mesas
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>

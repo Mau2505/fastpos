@@ -1,0 +1,250 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\BusinessSetting;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+#[Layout('components.layouts.app')]
+#[Title('Mesas y Pedidos')]
+class TableMap extends Component
+{
+    public bool $showTakeawayModal = false;
+
+    public string $takeawayCustomerName = '';
+
+    public ?string $alertMessage = null;
+
+    // Confirmación intencional al abrir mesa libre
+    public ?int $confirmingTableNumber = null;
+
+    public function mount(): void
+    {
+        if (session()->has('pos_alert')) {
+            $this->alertMessage = (string) session('pos_alert');
+        }
+    }
+
+    public function promptOpenTable(int $tableNumber): void
+    {
+        $this->confirmingTableNumber = $tableNumber;
+    }
+
+    public function cancelOpenTable(): void
+    {
+        $this->confirmingTableNumber = null;
+    }
+
+    public function confirmOpenTable()
+    {
+        if (! $this->confirmingTableNumber) {
+            return null;
+        }
+
+        $number = $this->confirmingTableNumber;
+        $this->confirmingTableNumber = null;
+
+        return $this->openTable($number);
+    }
+
+    public function openTable(int $tableNumber)
+    {
+        $tableName = "Mesa {$tableNumber}";
+        $currentUserId = Auth::id();
+
+        $order = Order::query()
+            ->with('lockedBy')
+            ->where('table_name', $tableName)
+            ->where('status', 'open')
+            ->latest('id')
+            ->first();
+
+        if ($order && $order->isLockedFor($currentUserId)) {
+            $editor = $order->lockedBy?->name ?? 'otro usuario';
+            $this->alertMessage = "{$tableName} está siendo editada por {$editor}.";
+
+            return null;
+        }
+
+        if (! $order) {
+            $order = Order::create([
+                'table_name' => $tableName,
+                'status' => 'open',
+                'subtotal' => 0,
+                'total' => 0,
+                'user_id' => $currentUserId,
+            ]);
+        }
+
+        if ($currentUserId && ! $order->acquireLock($currentUserId)) {
+            $editor = $order->lockedBy?->name ?? 'otro usuario';
+            $this->alertMessage = "{$tableName} está siendo editada por {$editor}.";
+
+            return null;
+        }
+
+        return $this->redirectRoute('pos.terminal', ['order' => $order->id], navigate: true);
+    }
+
+    public function openTakeawayModal(): void
+    {
+        $this->takeawayCustomerName = '';
+        $this->showTakeawayModal = true;
+    }
+
+    public function closeTakeawayModal(): void
+    {
+        $this->showTakeawayModal = false;
+    }
+
+    public function createTakeawayOrder()
+    {
+        $currentUserId = Auth::id();
+        $customer = trim($this->takeawayCustomerName);
+
+        if ($customer !== '') {
+            $tableName = "Para Llevar - {$customer}";
+        } else {
+            $openTakeaways = Order::query()
+                ->where('table_name', 'like', 'Para Llevar%')
+                ->where('status', 'open')
+                ->count();
+
+            $suffix = $openTakeaways + 1;
+            $tableName = "Para Llevar #{$suffix}";
+        }
+
+        $order = Order::create([
+            'table_name' => $tableName,
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $currentUserId,
+        ]);
+
+        if ($currentUserId) {
+            $order->acquireLock($currentUserId);
+        }
+
+        $this->showTakeawayModal = false;
+
+        return $this->redirectRoute('pos.terminal', ['order' => $order->id], navigate: true);
+    }
+
+    public function openExistingOrder(int $orderId)
+    {
+        $currentUserId = Auth::id();
+        $order = Order::query()->with('lockedBy')->findOrFail($orderId);
+
+        if ($order->status === 'open' && $order->isLockedFor($currentUserId)) {
+            $editor = $order->lockedBy?->name ?? 'otro usuario';
+            $this->alertMessage = "{$order->table_name} está siendo editada por {$editor}.";
+
+            return null;
+        }
+
+        if ($order->status === 'open' && $currentUserId && ! $order->acquireLock($currentUserId)) {
+            $editor = $order->lockedBy?->name ?? 'otro usuario';
+            $this->alertMessage = "{$order->table_name} está siendo editada por {$editor}.";
+
+            return null;
+        }
+
+        return $this->redirectRoute('pos.terminal', ['order' => $order->id], navigate: true);
+    }
+
+    public function forceUnlock(int $orderId): void
+    {
+        /** @var User|null $currentUser */
+        $currentUser = Auth::user();
+
+        if (! $currentUser || ! $currentUser->isAdmin()) {
+            $this->alertMessage = 'Solo el Cajero Admin puede forzar el desbloqueo de una mesa.';
+
+            return;
+        }
+
+        $order = Order::find($orderId);
+        if (! $order) {
+            return;
+        }
+
+        $order->releaseLock();
+        $this->alertMessage = "Bloqueo liberado en {$order->table_name}. Ya puedes entrar.";
+    }
+
+    public function render()
+    {
+        // Red de seguridad anti-mesas fantasma: limpiar órdenes abiertas con 0 ítems y bloqueo expirado (>3 min)
+        $expirationThreshold = now()->subMinutes(Order::LOCK_TTL_MINUTES);
+        Order::query()
+            ->where('status', 'open')
+            ->doesntHave('items')
+            ->where(function ($q) use ($expirationThreshold): void {
+                $q->where('locked_at', '<=', $expirationThreshold)
+                    ->orWhere(function ($q2) use ($expirationThreshold): void {
+                        $q2->whereNull('locked_at')->where('created_at', '<=', $expirationThreshold);
+                    });
+            })
+            ->delete();
+
+        $settings = BusinessSetting::current();
+        $currentUserId = Auth::id();
+        /** @var User|null $currentUser */
+        $currentUser = Auth::user();
+        $isAdmin = $currentUser?->isAdmin() ?? false;
+
+        $openOrders = Order::query()
+            ->where('status', 'open')
+            ->with('lockedBy')
+            ->withSum([
+                'items as active_items_qty' => fn ($q) => $q->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted']),
+            ], 'quantity')
+            ->get();
+
+        $openOrdersByTable = $openOrders->keyBy('table_name');
+
+        $tables = collect(range(1, $settings->total_tables))->map(function (int $number) use ($openOrdersByTable, $currentUserId) {
+            $name = "Mesa {$number}";
+            /** @var Order|null $order */
+            $order = $openOrdersByTable->get($name);
+            $isLocked = $order ? $order->isLockedFor($currentUserId) : false;
+
+            return [
+                'number' => $number,
+                'name' => $name,
+                'occupied' => $order !== null,
+                'order' => $order,
+                'is_locked' => $isLocked,
+                'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
+                'time_ago' => $order ? $order->created_at->locale('es')->diffForHumans() : null,
+            ];
+        });
+
+        $takeawayOrders = $openOrders
+            ->filter(fn (Order $order) => str_starts_with($order->table_name, 'Para Llevar'))
+            ->map(function (Order $order) use ($currentUserId) {
+                $isLocked = $order->isLockedFor($currentUserId);
+
+                return [
+                    'order' => $order,
+                    'is_locked' => $isLocked,
+                    'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
+                ];
+            })
+            ->values();
+
+        return view('livewire.table-map', [
+            'settings' => $settings,
+            'tables' => $tables,
+            'takeawayOrders' => $takeawayOrders,
+            'occupiedCount' => $tables->where('occupied', true)->count(),
+            'isAdmin' => $isAdmin,
+        ]);
+    }
+}

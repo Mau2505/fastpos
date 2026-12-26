@@ -1,0 +1,703 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\BusinessSetting;
+use App\Models\Category;
+use App\Models\Ingredient;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderItemModifier;
+use App\Models\Product;
+use App\Services\InventoryDeductionService;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+#[Layout('components.layouts.app')]
+#[Title('Terminal POS')]
+class PosTerminal extends Component
+{
+    public Order $order;
+
+    public ?int $selectedCategoryId = null;
+
+    public string $productSearch = '';
+
+    // Cajón móvil (Bottom Sheet) del ticket en pantallas < lg
+    public bool $showMobileTicket = false;
+
+    // Aviso suave en pantalla (ej. sin ítems pendientes por enviar)
+    public ?string $statusNotice = null;
+
+    // Estado del modal de modificadores
+    public bool $showModifierModal = false;
+
+    public ?int $modalProductId = null;
+
+    public int $modalQuantity = 1;
+
+    /** @var array<int, bool> */
+    public array $removedIngredientIds = [];
+
+    /** @var array<int, int|string|null> */
+    public array $swappedIngredients = [];
+
+    /** @var array<int, int> */
+    public array $extraQuantities = [];
+
+    public string $modalNotes = '';
+
+    // Estado del modal de cancelación (Devolución vs. Merma)
+    public bool $showCancelModal = false;
+
+    public ?int $cancelItemId = null;
+
+    public string $cancellationReason = '';
+
+    // Mostrar/ocultar sección de ítems cancelados en el ticket
+    public bool $showCancelledItems = false;
+
+    // Estado del modal de cobro
+    public bool $showCheckoutModal = false;
+
+    public string $paymentMethod = 'Efectivo';
+
+    public string $cashReceived = '';
+
+    public string $mixedMethod1 = 'Efectivo';
+
+    public string $mixedAmount1 = '';
+
+    public string $mixedMethod2 = 'Nequi';
+
+    public string $mixedAmount2 = '';
+
+    public ?string $checkoutError = null;
+
+    // Estado del comprobante / recibo tras cobrar
+    public bool $showReceiptModal = false;
+
+    // Estado de la Comanda Térmica de Cocina (80mm)
+    public bool $showKitchenModal = false;
+
+    /** @var array<int, int> */
+    public array $kitchenItemIds = [];
+
+    public function mount(Order $order)
+    {
+        $this->order = $order->load('lockedBy');
+        $currentUserId = Auth::id();
+
+        if ($this->order->status === 'open') {
+            if ($this->order->isLockedFor($currentUserId)) {
+                $editor = $this->order->lockedBy?->name ?? 'otro usuario';
+                session()->flash('pos_alert', "{$this->order->table_name} está siendo editada por {$editor}.");
+
+                return $this->redirectRoute('pos.tables', navigate: true);
+            }
+
+            if ($currentUserId) {
+                $this->order->acquireLock($currentUserId);
+            }
+        }
+
+        $firstCategory = Category::query()->where('is_active', true)->orderBy('sort_order')->first();
+        $this->selectedCategoryId = $firstCategory?->id;
+
+        if ($this->order->status === 'paid') {
+            $this->showReceiptModal = true;
+        }
+    }
+
+    public function selectCategory(?int $categoryId): void
+    {
+        $this->selectedCategoryId = $categoryId;
+    }
+
+    public function customizeProduct(int $productId): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $this->statusNotice = null;
+
+        $product = Product::query()
+            ->with(['recipes.ingredient'])
+            ->findOrFail($productId);
+
+        $this->openModifierModal($product);
+    }
+
+    public function selectProduct(int $productId): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $this->statusNotice = null;
+
+        $product = Product::query()
+            ->with(['recipes.ingredient'])
+            ->findOrFail($productId);
+
+        if ($product->hasModifiableRecipe()) {
+            $this->openModifierModal($product);
+
+            return;
+        }
+
+        $this->addSimpleProduct($product);
+    }
+
+    protected function addSimpleProduct(Product $product): void
+    {
+        // Solo agrupar con un ítem pendiente (nunca modificar uno ya enviado a cocina)
+        $existingPending = $this->order->items()
+            ->where('product_id', $product->id)
+            ->where('status', 'pending')
+            ->whereNull('notes')
+            ->whereDoesntHave('modifiers')
+            ->first();
+
+        if ($existingPending) {
+            $existingPending->quantity += 1;
+            $existingPending->line_total = ((float) $existingPending->unit_price + (float) $existingPending->modifiers_price) * $existingPending->quantity;
+            $existingPending->save();
+        } else {
+            OrderItem::create([
+                'order_id' => $this->order->id,
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => $product->price,
+                'modifiers_price' => 0,
+                'line_total' => $product->price,
+                'notes' => null,
+                'sent_to_kitchen' => false,
+                'status' => 'pending',
+                'inventory_deducted' => false,
+            ]);
+        }
+
+        $this->order->recalculateTotals();
+        $this->order->refresh();
+    }
+
+    protected function openModifierModal(Product $product): void
+    {
+        $this->modalProductId = $product->id;
+        $this->modalQuantity = 1;
+        $this->removedIngredientIds = [];
+        $this->swappedIngredients = [];
+        $this->extraQuantities = [];
+        $this->modalNotes = '';
+        $this->showModifierModal = true;
+    }
+
+    public function closeModifierModal(): void
+    {
+        $this->showModifierModal = false;
+        $this->modalProductId = null;
+    }
+
+    public function toggleRemoveIngredient(int $ingredientId): void
+    {
+        $currentlyRemoved = ! empty($this->removedIngredientIds[$ingredientId]);
+
+        if ($currentlyRemoved) {
+            unset($this->removedIngredientIds[$ingredientId]);
+        } else {
+            $this->removedIngredientIds[$ingredientId] = true;
+            unset($this->swappedIngredients[$ingredientId]);
+        }
+    }
+
+    public function incrementExtra(int $ingredientId): void
+    {
+        $this->extraQuantities[$ingredientId] = ($this->extraQuantities[$ingredientId] ?? 0) + 1;
+    }
+
+    public function decrementExtra(int $ingredientId): void
+    {
+        $current = $this->extraQuantities[$ingredientId] ?? 0;
+        if ($current <= 1) {
+            unset($this->extraQuantities[$ingredientId]);
+        } else {
+            $this->extraQuantities[$ingredientId] = $current - 1;
+        }
+    }
+
+    public function confirmAddProduct(): void
+    {
+        if (! $this->modalProductId || $this->order->status !== 'open') {
+            return;
+        }
+
+        $product = Product::query()
+            ->with(['recipes.ingredient'])
+            ->findOrFail($this->modalProductId);
+
+        $quantity = max(1, (int) $this->modalQuantity);
+
+        DB::transaction(function () use ($product, $quantity): void {
+            $modifiersToCreate = [];
+            $modifiersUnitPrice = 0.0;
+
+            foreach ($product->recipes as $recipe) {
+                $ingredient = $recipe->ingredient;
+                $isRemoved = $recipe->is_removable && ! empty($this->removedIngredientIds[$ingredient->id]);
+
+                if ($isRemoved) {
+                    $modifiersToCreate[] = [
+                        'type' => 'remove',
+                        'original_ingredient_id' => $ingredient->id,
+                        'replacement_ingredient_id' => null,
+                        'quantity' => $recipe->quantity,
+                        'extra_price' => 0,
+                    ];
+
+                    continue;
+                }
+
+                $replacementId = $this->swappedIngredients[$ingredient->id] ?? null;
+                if ($replacementId) {
+                    $replacement = Ingredient::find((int) $replacementId);
+                    if ($replacement && $ingredient->canSwapWith($replacement)) {
+                        $modifiersToCreate[] = [
+                            'type' => 'swap',
+                            'original_ingredient_id' => $ingredient->id,
+                            'replacement_ingredient_id' => $replacement->id,
+                            'quantity' => $recipe->quantity,
+                            'extra_price' => 0,
+                        ];
+                    }
+                }
+            }
+
+            foreach ($this->extraQuantities as $extraIngredientId => $count) {
+                $count = (int) $count;
+                if ($count <= 0) {
+                    continue;
+                }
+
+                $extraIngredient = Ingredient::query()
+                    ->where('id', (int) $extraIngredientId)
+                    ->where('allow_as_extra', true)
+                    ->first();
+
+                if (! $extraIngredient) {
+                    continue;
+                }
+
+                $extraPriceTotal = (float) $extraIngredient->extra_price * $count;
+                $extraQtyTotal = (float) $extraIngredient->extra_quantity * $count;
+                $modifiersUnitPrice += $extraPriceTotal;
+
+                $modifiersToCreate[] = [
+                    'type' => 'extra',
+                    'original_ingredient_id' => null,
+                    'replacement_ingredient_id' => $extraIngredient->id,
+                    'quantity' => $extraQtyTotal,
+                    'extra_price' => $extraPriceTotal,
+                ];
+            }
+
+            $lineTotal = ((float) $product->price + $modifiersUnitPrice) * $quantity;
+
+            $orderItem = OrderItem::create([
+                'order_id' => $this->order->id,
+                'product_id' => $product->id,
+                'quantity' => $quantity,
+                'unit_price' => $product->price,
+                'modifiers_price' => $modifiersUnitPrice,
+                'line_total' => $lineTotal,
+                'notes' => trim($this->modalNotes) !== '' ? trim($this->modalNotes) : null,
+                'sent_to_kitchen' => false,
+                'status' => 'pending',
+                'inventory_deducted' => false,
+            ]);
+
+            foreach ($modifiersToCreate as $modData) {
+                OrderItemModifier::create(array_merge($modData, [
+                    'order_item_id' => $orderItem->id,
+                ]));
+            }
+
+            $this->order->recalculateTotals();
+        });
+
+        $this->statusNotice = null;
+        $this->order->refresh();
+        $this->closeModifierModal();
+    }
+
+    public function incrementItem(int $itemId): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $item = $this->order->items()->where('status', 'pending')->find($itemId);
+        if (! $item) {
+            return;
+        }
+
+        $item->quantity += 1;
+        $item->line_total = ((float) $item->unit_price + (float) $item->modifiers_price) * $item->quantity;
+        $item->save();
+
+        $this->order->recalculateTotals();
+        $this->order->refresh();
+    }
+
+    public function decrementItem(int $itemId): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $item = $this->order->items()->where('status', 'pending')->find($itemId);
+        if (! $item) {
+            return;
+        }
+
+        if ($item->quantity <= 1) {
+            $item->delete();
+        } else {
+            $item->quantity -= 1;
+            $item->line_total = ((float) $item->unit_price + (float) $item->modifiers_price) * $item->quantity;
+            $item->save();
+        }
+
+        $this->order->recalculateTotals();
+        $this->order->refresh();
+    }
+
+    /**
+     * Si el ítem está 'pending' se elimina directo de BD sin tocar inventario.
+     * Si ya está 'sent' (en cocina), abre el Modal de Cancelación (Devolución vs. Merma).
+     */
+    public function requestRemoveItem(int $itemId): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $item = $this->order->items()->find($itemId);
+        if (! $item) {
+            return;
+        }
+
+        if ($item->status === 'pending' && ! $item->inventory_deducted) {
+            $item->delete();
+            $this->order->recalculateTotals();
+            $this->order->refresh();
+
+            return;
+        }
+
+        if ($item->status === 'sent') {
+            $this->cancelItemId = $item->id;
+            $this->cancellationReason = '';
+            $this->showCancelModal = true;
+        }
+    }
+
+    public function closeCancelModal(): void
+    {
+        $this->showCancelModal = false;
+        $this->cancelItemId = null;
+        $this->cancellationReason = '';
+    }
+
+    public function resolveItemCancellation(string $resolution, InventoryDeductionService $deductionService): void
+    {
+        if (! $this->cancelItemId || $this->order->status !== 'open') {
+            return;
+        }
+
+        $item = $this->order->items()->find($this->cancelItemId);
+        if (! $item) {
+            $this->closeCancelModal();
+
+            return;
+        }
+
+        $reason = trim($this->cancellationReason) !== '' ? trim($this->cancellationReason) : null;
+        $deductionService->cancelOrderItem($item, $resolution, $reason);
+
+        $this->order->refresh();
+        $this->closeCancelModal();
+        $this->statusNotice = $resolution === 'restock'
+            ? 'Ítem cancelado: ingredientes devueltos al inventario.'
+            : 'Ítem cancelado: registrado como merma en el Kardex.';
+
+        $this->dispatch('inventory-updated');
+    }
+
+    public function sendToKitchen(InventoryDeductionService $deductionService): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $sentItems = $deductionService->sendPendingItemsToKitchen($this->order);
+
+        if (empty($sentItems)) {
+            $this->statusNotice = 'No hay platillos nuevos por enviar a cocina.';
+
+            return;
+        }
+
+        $this->kitchenItemIds = collect($sentItems)->pluck('id')->all();
+        $this->statusNotice = null;
+        $this->order->refresh();
+        $this->showKitchenModal = true;
+
+        $this->dispatch('inventory-updated');
+    }
+
+    public function closeKitchenModal(): void
+    {
+        $this->showKitchenModal = false;
+    }
+
+    public function openCheckoutModal(): void
+    {
+        if (! Auth::user()?->isAdmin()) {
+            $this->statusNotice = 'Solo el Cajero Admin puede cobrar una mesa.';
+
+            return;
+        }
+
+        $hasActiveItems = $this->order->items()
+            ->whereIn('status', ['pending', 'sent'])
+            ->exists();
+
+        if ($this->order->status !== 'open' || ! $hasActiveItems) {
+            return;
+        }
+
+        $this->order->recalculateTotals();
+        $this->order->refresh();
+
+        $this->checkoutError = null;
+        $this->paymentMethod = 'Efectivo';
+        $this->cashReceived = (string) (int) round((float) $this->order->total);
+        $this->mixedMethod1 = 'Efectivo';
+        $this->mixedAmount1 = (string) (int) round((float) $this->order->total / 2);
+        $this->mixedMethod2 = 'Nequi';
+        $this->mixedAmount2 = (string) ((int) round((float) $this->order->total) - (int) round((float) $this->order->total / 2));
+        $this->showCheckoutModal = true;
+    }
+
+    public function closeCheckoutModal(): void
+    {
+        $this->showCheckoutModal = false;
+        $this->checkoutError = null;
+    }
+
+    public function confirmPayment(InventoryDeductionService $deductionService): void
+    {
+        if (! Auth::user()?->isAdmin()) {
+            $this->statusNotice = 'Solo el Cajero Admin puede cobrar una mesa.';
+
+            return;
+        }
+
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $this->order->recalculateTotals();
+        $total = (float) $this->order->total;
+
+        $hasActiveItems = $this->order->items()
+            ->whereIn('status', ['pending', 'sent'])
+            ->exists();
+
+        if ($total <= 0 || ! $hasActiveItems) {
+            $this->checkoutError = 'Agrega al menos un producto activo antes de cobrar.';
+
+            return;
+        }
+
+        $paymentDetails = [];
+
+        if ($this->paymentMethod === 'Efectivo') {
+            $received = (float) ($this->cashReceived !== '' ? $this->cashReceived : $total);
+            if ($received < $total) {
+                $this->checkoutError = 'El monto recibido en efectivo es menor al total de la orden.';
+
+                return;
+            }
+            $paymentDetails = [
+                'received' => $received,
+                'change' => round($received - $total, 2),
+            ];
+        } elseif ($this->paymentMethod === 'Pago Mixto') {
+            $amt1 = max(0, (float) $this->mixedAmount1);
+            $amt2 = max(0, (float) $this->mixedAmount2);
+
+            if ($amt1 <= 0 || $amt2 <= 0) {
+                $this->checkoutError = 'Ingresa montos mayores a cero para ambos métodos de pago.';
+
+                return;
+            }
+
+            if (($amt1 + $amt2) < $total) {
+                $this->checkoutError = 'La suma del pago mixto debe cubrir el total de la orden.';
+
+                return;
+            }
+
+            $paymentDetails = [
+                'splits' => [
+                    ['method' => $this->mixedMethod1, 'amount' => $amt1],
+                    ['method' => $this->mixedMethod2, 'amount' => $amt2],
+                ],
+                'change' => round(($amt1 + $amt2) - $total, 2),
+            ];
+        } else {
+            $paymentDetails = [
+                'method' => $this->paymentMethod,
+                'amount' => $total,
+            ];
+        }
+
+        DB::transaction(function () use ($deductionService, $paymentDetails): void {
+            // 1. Red de seguridad: si aún quedan ítems pendientes, descontar inventario automáticamente
+            if ($this->order->items()->where('status', 'pending')->exists()) {
+                $deductionService->sendPendingItemsToKitchen($this->order);
+            }
+
+            // 2. Marcar orden como pagada
+            $this->order->forceFill([
+                'status' => 'paid',
+                'payment_method' => $this->paymentMethod,
+                'payment_details' => $paymentDetails,
+                'inventory_deducted' => true,
+                'paid_at' => now(),
+            ])->save();
+
+            // 3. Liberar bloqueo de mesa
+            $this->order->releaseLock();
+        });
+
+        $this->order->refresh();
+        $this->showCheckoutModal = false;
+        $this->showReceiptModal = true;
+
+        $this->dispatch('inventory-updated');
+    }
+
+    public function backToTables()
+    {
+        $currentUserId = Auth::id();
+
+        if ($this->order->status === 'open') {
+            $this->order->releaseLock($currentUserId);
+
+            // Si la mesa se abrió pero quedó sin ningún ítem, limpiarla
+            if ($this->order->items()->count() === 0) {
+                $this->order->delete();
+            }
+        }
+
+        return $this->redirectRoute('pos.tables', navigate: true);
+    }
+
+    public function render()
+    {
+        $settings = BusinessSetting::current();
+
+        $categories = Category::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $productsQuery = Product::query()
+            ->where('is_active', true)
+            ->with(['recipes.ingredient'])
+            ->orderBy('name');
+
+        if ($this->selectedCategoryId) {
+            $productsQuery->where('category_id', $this->selectedCategoryId);
+        }
+
+        if (trim($this->productSearch) !== '') {
+            $term = trim($this->productSearch);
+            $productsQuery->where(function ($q) use ($term): void {
+                $q->where('name', 'like', "%{$term}%")
+                    ->orWhere('description', 'like', "%{$term}%");
+            });
+        }
+
+        $products = $productsQuery->get();
+
+        $order = $this->order->load([
+            'items.product',
+            'items.modifiers.originalIngredient',
+            'items.modifiers.replacementIngredient',
+        ]);
+
+        $activeItems = $order->items
+            ->whereIn('status', ['pending', 'sent'])
+            ->values();
+
+        $cancelledItems = $order->items
+            ->whereIn('status', ['cancelled_restocked', 'cancelled_wasted'])
+            ->values();
+
+        $pendingCount = $activeItems->where('status', 'pending')->count();
+
+        $cancelItem = $this->cancelItemId
+            ? $order->items->firstWhere('id', $this->cancelItemId)
+            : null;
+
+        $modalProduct = $this->modalProductId
+            ? Product::query()->with(['recipes.ingredient'])->find($this->modalProductId)
+            : null;
+
+        $extras = Ingredient::query()
+            ->where('allow_as_extra', true)
+            ->orderBy('name')
+            ->get();
+
+        $substitutionGroups = Ingredient::query()
+            ->whereNotNull('substitution_group')
+            ->orderBy('name')
+            ->get()
+            ->groupBy('substitution_group');
+
+        $modalEstimatedUnitPrice = 0.0;
+        if ($modalProduct) {
+            $modalEstimatedUnitPrice = (float) $modalProduct->price;
+            foreach ($this->extraQuantities as $extraId => $count) {
+                $extra = $extras->firstWhere('id', (int) $extraId);
+                if ($extra && $count > 0) {
+                    $modalEstimatedUnitPrice += (float) $extra->extra_price * (int) $count;
+                }
+            }
+        }
+
+        return view('livewire.pos-terminal', [
+            'settings' => $settings,
+            'isAdmin' => Auth::user()?->isAdmin() ?? false,
+            'categories' => $categories,
+            'products' => $products,
+            'order' => $order,
+            'activeItems' => $activeItems,
+            'cancelledItems' => $cancelledItems,
+            'pendingCount' => $pendingCount,
+            'cancelItem' => $cancelItem,
+            'modalProduct' => $modalProduct,
+            'extras' => $extras,
+            'substitutionGroups' => $substitutionGroups,
+            'modalEstimatedTotal' => $modalEstimatedUnitPrice * max(1, (int) $this->modalQuantity),
+        ]);
+    }
+}
