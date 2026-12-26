@@ -2,6 +2,11 @@
     $logoUrl = $settings->logoUrl();
 @endphp
 <div class="pb-20 lg:pb-0">
+    {{-- Actualización en vivo cada 5s (se pausa automáticamente si hay algún modal abierto) --}}
+    @if (! $hasOpenModal && $order->status === 'open')
+        <div wire:poll.5s class="hidden" aria-hidden="true"></div>
+    @endif
+
     {{-- Barra superior contextual de la mesa --}}
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div class="flex items-center gap-3">

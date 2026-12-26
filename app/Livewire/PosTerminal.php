@@ -460,6 +460,24 @@ class PosTerminal extends Component
         $this->dispatch('inventory-updated');
     }
 
+    public function reprintKitchenTicket(): void
+    {
+        $sentIds = $this->order->items()
+            ->where('status', 'sent')
+            ->pluck('id')
+            ->all();
+
+        if (empty($sentIds)) {
+            $this->statusNotice = 'No hay platillos en cocina para reimprimir.';
+
+            return;
+        }
+
+        $this->kitchenItemIds = $sentIds;
+        $this->statusNotice = null;
+        $this->showKitchenModal = true;
+    }
+
     public function closeKitchenModal(): void
     {
         $this->showKitchenModal = false;
@@ -653,6 +671,13 @@ class PosTerminal extends Component
             ->values();
 
         $pendingCount = $activeItems->where('status', 'pending')->count();
+        $sentCount = $activeItems->where('status', 'sent')->count();
+
+        $hasOpenModal = $this->showModifierModal
+            || $this->showCancelModal
+            || $this->showCheckoutModal
+            || $this->showKitchenModal
+            || $this->showReceiptModal;
 
         $cancelItem = $this->cancelItemId
             ? $order->items->firstWhere('id', $this->cancelItemId)
@@ -693,6 +718,8 @@ class PosTerminal extends Component
             'activeItems' => $activeItems,
             'cancelledItems' => $cancelledItems,
             'pendingCount' => $pendingCount,
+            'sentCount' => $sentCount,
+            'hasOpenModal' => $hasOpenModal,
             'cancelItem' => $cancelItem,
             'modalProduct' => $modalProduct,
             'extras' => $extras,

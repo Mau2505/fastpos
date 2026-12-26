@@ -236,4 +236,54 @@ class PosWorkflowTest extends TestCase
             ->assertSee('Pérdida en Mermas (Hoy)')
             ->assertSee('Kardex');
     }
+
+    public function test_pos_terminal_smart_kitchen_button_states_reprint_and_safe_polling(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papasProduct = Product::where('name', 'Porción de Papas')->firstOrFail();
+        $papasIng = Ingredient::where('name', 'Papas a la Francesa')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 12',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        // 1. Orden vacía: botón deshabilitado y polling activo
+        $component = Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->assertSee('wire:poll.5s', false)
+            ->assertDontSee('Todo en cocina')
+            ->assertDontSee('Reimprimir');
+
+        // 2. Agregar 1 producto pendiente: muestra "Enviar a Cocina (1)"
+        $component->call('selectProduct', $papasProduct->id)
+            ->assertSee('Enviar a Cocina (1)');
+
+        // 3. Enviar a cocina: descuenta 200g, abre comanda y pausa polling
+        $component->call('sendToKitchen')
+            ->assertSet('showKitchenModal', true)
+            ->assertDontSee('wire:poll.5s', false);
+
+        $this->assertEquals(2800.0, (float) $papasIng->fresh()->current_stock);
+        $this->assertSame(1, InventoryMovement::where('order_id', $order->id)->count());
+
+        // 4. Cerrar comanda: muestra "Todo en cocina", "Reimprimir" y reactiva polling
+        $component->call('closeKitchenModal')
+            ->assertSee('Todo en cocina')
+            ->assertSee('Reimprimir')
+            ->assertSee('wire:poll.5s', false);
+
+        // 5. Reimprimir abre comanda con ítems 'sent' SIN descontar inventario de nuevo
+        $component->call('reprintKitchenTicket')
+            ->assertSet('showKitchenModal', true)
+            ->assertSee('COMANDA COCINA')
+            ->assertSee('Porción de Papas')
+            ->assertDontSee('wire:poll.5s', false);
+
+        $this->assertEquals(2800.0, (float) $papasIng->fresh()->current_stock);
+        $this->assertSame(1, InventoryMovement::where('order_id', $order->id)->count());
+    }
 }

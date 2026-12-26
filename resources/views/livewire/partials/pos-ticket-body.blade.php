@@ -128,15 +128,33 @@
 
     @if ($order->status === 'open')
         <div class="space-y-2 pt-2">
-            <button wire:click="sendToKitchen"
-                    class="w-full px-4 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
-                <span>Enviar a Cocina</span>
-                @if ($pendingCount > 0)
-                    <span class="px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-mono font-bold">
-                        {{ $pendingCount }}
-                    </span>
-                @endif
-            </button>
+            @if ($pendingCount > 0)
+                <button type="button"
+                        wire:click="sendToKitchen"
+                        class="w-full px-4 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+                    <span>Enviar a Cocina ({{ $pendingCount }})</span>
+                </button>
+            @elseif ($sentCount > 0)
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                            disabled
+                            class="flex-1 px-4 py-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-semibold text-sm cursor-not-allowed flex items-center justify-center gap-1.5">
+                        <span>&#10003; Todo en cocina</span>
+                    </button>
+                    <button type="button"
+                            wire:click="reprintKitchenTicket"
+                            title="Reimprimir comanda de platillos en cocina"
+                            class="shrink-0 px-3.5 py-3.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer">
+                        Reimprimir
+                    </button>
+                </div>
+            @else
+                <button type="button"
+                        disabled
+                        class="w-full px-4 py-3.5 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-400 dark:text-stone-500 font-semibold text-sm cursor-not-allowed flex items-center justify-center gap-2">
+                    <span>Enviar a Cocina</span>
+                </button>
+            @endif
 
             @if ($isAdmin)
                 <button wire:click="openCheckoutModal"
