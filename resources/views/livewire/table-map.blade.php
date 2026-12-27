@@ -174,7 +174,7 @@
     {{-- CUADRÍCULA RESPONSIVE DE MESAS --}}
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         @foreach ($tables as $table)
-            @if ($table['occupied'] && $table['is_locked'])
+            @if ($table['state'] === 'open' && $table['is_locked'])
                 {{-- Mesa Ocupada & Bloqueada por otro usuario --}}
                 <div wire:key="table-card-{{ $table['number'] }}"
                      x-show="filter === 'all' || filter === 'occupied'"
@@ -214,7 +214,7 @@
                         @endif
                     </div>
                 </div>
-            @elseif ($table['occupied'])
+            @elseif ($table['state'] === 'open')
                 {{-- Mesa Ocupada Disponible (Brillo cálido Brasa & Carbón) --}}
                 <button type="button"
                         wire:key="table-card-{{ $table['number'] }}"
@@ -256,6 +256,47 @@
                             </span>
                         @else
                             <span class="text-[10px] font-semibold text-stone-400">Abierta</span>
+                        @endif
+                    </div>
+                </button>
+            @elseif ($table['state'] === 'paid')
+                {{-- Mesa Pagada (Cliente esperando / comiendo hasta liberación manual) --}}
+                <button type="button"
+                        wire:key="table-card-{{ $table['number'] }}"
+                        x-show="filter === 'all' || filter === 'occupied'"
+                        wire:click="openPaidTableModal({{ $table['order']->id }})"
+                        class="group text-left rounded-2xl border-2 border-sky-500/60 bg-gradient-to-b from-sky-500/10 to-white dark:from-sky-500/15 dark:to-[#181B20] shadow-lg shadow-sky-500/10 hover:-translate-y-1 active:scale-[0.98] transition-all duration-150 p-4 flex flex-col justify-between min-h-[170px] cursor-pointer">
+                    <div class="flex items-start justify-between gap-2 w-full">
+                        <div class="text-lg font-extrabold text-stone-900 dark:text-white tracking-tight leading-none group-hover:text-sky-600 dark:group-hover:text-sky-400 transition">
+                            {{ $table['name'] }}
+                        </div>
+                        <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                            &#10003; Pagada
+                        </span>
+                    </div>
+
+                    <div class="my-3 space-y-1">
+                        <div class="text-xl font-mono font-bold tabular-nums text-stone-900 dark:text-white tracking-tight">
+                            {{ $settings->formatMoney($table['order']->total) }}
+                        </div>
+                        <div class="text-[11px] font-mono text-sky-700/80 dark:text-sky-300/80">
+                            Hace {{ $table['minutes_open'] }} min
+                        </div>
+                    </div>
+
+                    <div class="pt-2 border-t border-sky-500/15 flex items-center justify-between gap-1.5 w-full">
+                        <span class="text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                            {{ (int) ($table['order']->active_items_qty ?? 0) }} {{ (int) ($table['order']->active_items_qty ?? 0) === 1 ? 'ítem' : 'ítems' }}
+                        </span>
+
+                        @if ($table['kitchen_pending_count'] > 0)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                🔥 En cocina
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                🍽️ Servida
+                            </span>
                         @endif
                     </div>
                 </button>
@@ -359,6 +400,95 @@
                         </button>
                     @endif
                 @endforeach
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL: Mesa Pagada (En espera / Comiendo) --}}
+    @if ($inspectingPaidOrder)
+        @php
+            $paidItems = $inspectingPaidOrder->items;
+            $kitchenStillPending = $paidItems->where('status', 'sent')->whereIn('kitchen_status', ['queued', 'preparing'])->count();
+        @endphp
+        <div wire:key="table-modal-paid" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-sm p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-gradient-to-r from-sky-700 to-cyan-700 text-white flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-sky-200">
+                            &#10003; Cuenta Pagada &middot; Orden #{{ $inspectingPaidOrder->id }}
+                        </div>
+                        <h2 class="text-lg font-extrabold truncate">
+                            {{ $inspectingPaidOrder->table_name }} — Cuenta Pagada
+                        </h2>
+                    </div>
+                    <button type="button" wire:click="closePaidTableModal" class="text-sky-200 hover:text-white text-2xl leading-none cursor-pointer shrink-0">&times;</button>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div class="flex items-center justify-between p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70">
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                                Total pagado ({{ $inspectingPaidOrder->payment_method }})
+                            </div>
+                            <div class="text-xl font-mono font-bold tabular-nums text-stone-900 dark:text-white mt-0.5">
+                                {{ $settings->formatMoney($inspectingPaidOrder->total) }}
+                            </div>
+                        </div>
+                        @if ($kitchenStillPending > 0)
+                            <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                                🔥 {{ $kitchenStillPending }} en cocina
+                            </span>
+                        @else
+                            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                                🍽️ Servida / Lista
+                            </span>
+                        @endif
+                    </div>
+
+                    <div class="max-h-52 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#121418]">
+                        @foreach ($paidItems as $pItem)
+                            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="text-base leading-none shrink-0">{{ \App\Support\MenuIcon::for($pItem->product?->category?->name, $pItem->product?->name) }}</span>
+                                    <span class="font-bold text-stone-800 dark:text-stone-100 truncate">
+                                        <span class="font-mono text-sky-600 dark:text-sky-400">{{ $pItem->quantity }}x</span>
+                                        {{ $pItem->product?->name }}
+                                    </span>
+                                </div>
+                                @if ($pItem->kitchen_status === 'ready')
+                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                        &#10003; Listo
+                                    </span>
+                                @else
+                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                        En cocina
+                                    </span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="space-y-2.5 pt-1">
+                        <button type="button"
+                                wire:click="releasePaidTable({{ $inspectingPaidOrder->id }})"
+                                class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition cursor-pointer">
+                            Liberar Mesa &#10003;
+                        </button>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button"
+                                    wire:click="openNewOrderFromPaidTable({{ $inspectingPaidOrder->id }})"
+                                    class="flex-1 px-3.5 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 active:scale-95 text-stone-800 dark:text-stone-200 font-semibold text-xs transition cursor-pointer">
+                                + Abrir nuevo pedido
+                            </button>
+                            <button type="button"
+                                    wire:click="closePaidTableModal"
+                                    class="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-600 dark:text-stone-300 font-semibold text-xs transition cursor-pointer">
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     @endif

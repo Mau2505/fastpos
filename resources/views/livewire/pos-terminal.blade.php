@@ -738,6 +738,23 @@
                             </div>
                         </div>
                     @endif
+
+                    @if (! $order->isTakeaway())
+                        <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border transition cursor-pointer {{ $keepTableOccupied ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800' : 'bg-[#FAF9F6] dark:bg-[#121418] border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700' }}">
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 leading-snug">
+                                    Mantener mesa ocupada (Cliente esperando / comiendo)
+                                </div>
+                                <div class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                                    La cuenta quedará pagada en caja, pero la mesa seguirá marcada como Pagada en el mapa hasta liberarla.
+                                </div>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0">
+                                <input type="checkbox" wire:model.live="keepTableOccupied" class="sr-only peer">
+                                <span class="w-11 h-6 rounded-full bg-stone-300 dark:bg-stone-700 peer-checked:bg-sky-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
+                    @endif
                 </div>
 
                 <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center justify-end gap-2.5">

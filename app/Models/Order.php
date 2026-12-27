@@ -23,6 +23,7 @@ class Order extends Model
         'locked_by_user_id',
         'locked_at',
         'paid_at',
+        'table_released_at',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class Order extends Model
         'inventory_deducted' => 'boolean',
         'locked_at' => 'datetime',
         'paid_at' => 'datetime',
+        'table_released_at' => 'datetime',
     ];
 
     public function items(): HasMany
@@ -57,6 +59,11 @@ class Order extends Model
     public function inventoryMovements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);
+    }
+
+    public function isTakeaway(): bool
+    {
+        return str_starts_with((string) $this->table_name, 'Para Llevar');
     }
 
     /**

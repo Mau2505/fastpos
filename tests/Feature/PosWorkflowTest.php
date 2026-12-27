@@ -477,4 +477,113 @@ class PosWorkflowTest extends TestCase
             'extra_price' => $tocineta->extra_price,
         ]);
     }
+
+    public function test_charging_table_with_keep_occupied_true_marks_paid_unreleased_and_shows_paid_in_table_map(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        app(CashShiftService::class)->openShift($admin->id, 100000);
+
+        $order = Order::create([
+            'table_name' => 'Mesa 3',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        // Enviar a cocina primero -> el ítem queda en kitchen_status = 'queued', pre-activando keepTableOccupied = true
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papas->id)
+            ->call('sendToKitchen')
+            ->call('closeKitchenModal')
+            ->call('openCheckoutModal')
+            ->assertSet('keepTableOccupied', true)
+            ->call('confirmPayment')
+            ->assertSet('showReceiptModal', true);
+
+        $order->refresh();
+        $this->assertSame('paid', $order->status);
+        $this->assertNull($order->table_released_at);
+
+        // En TableMap debe mostrarse como Pagada y contarse dentro de Ocupadas
+        Livewire::actingAs($admin)
+            ->test(TableMap::class)
+            ->assertSee('Mesa 3')
+            ->assertSee('Pagada')
+            ->assertViewHas('occupiedCount', 1);
+    }
+
+    public function test_charging_table_with_keep_occupied_false_releases_table_immediately(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        app(CashShiftService::class)->openShift($admin->id, 100000);
+
+        $order = Order::create([
+            'table_name' => 'Mesa 4',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papas->id)
+            ->call('openCheckoutModal')
+            ->assertSet('keepTableOccupied', false)
+            ->call('confirmPayment')
+            ->assertSet('showReceiptModal', true);
+
+        $order->refresh();
+        $this->assertSame('paid', $order->status);
+        $this->assertNotNull($order->table_released_at);
+
+        // En TableMap la mesa debe quedar Libre (occupiedCount = 0)
+        Livewire::actingAs($admin)
+            ->test(TableMap::class)
+            ->assertViewHas('occupiedCount', 0);
+    }
+
+    public function test_waiter_can_release_paid_table_from_table_map(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $mesero = User::where('email', 'mesero1@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        app(CashShiftService::class)->openShift($admin->id, 100000);
+
+        $order = Order::create([
+            'table_name' => 'Mesa 5',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papas->id)
+            ->call('openCheckoutModal')
+            ->set('keepTableOccupied', true)
+            ->call('confirmPayment');
+
+        $this->assertNull($order->fresh()->table_released_at);
+
+        // El mesero abre el modal de mesa pagada y la libera manualmente
+        Livewire::actingAs($mesero)
+            ->test(TableMap::class)
+            ->call('openPaidTableModal', $order->id)
+            ->assertSet('inspectingPaidOrderId', $order->id)
+            ->assertSee('Mesa 5 — Cuenta Pagada')
+            ->call('releasePaidTable', $order->id)
+            ->assertSet('inspectingPaidOrderId', null)
+            ->assertViewHas('occupiedCount', 0);
+
+        $this->assertNotNull($order->fresh()->table_released_at);
+    }
 }

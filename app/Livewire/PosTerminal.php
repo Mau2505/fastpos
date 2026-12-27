@@ -100,6 +100,9 @@ class PosTerminal extends Component
 
     public ?string $checkoutError = null;
 
+    // Mantener mesa ocupada tras cobrar (ej. cliente pagó al pedir y sigue esperando/comiendo)
+    public bool $keepTableOccupied = false;
+
     // Estado del comprobante / recibo tras cobrar
     public bool $showReceiptModal = false;
 
@@ -691,6 +694,14 @@ class PosTerminal extends Component
         $this->mixedAmount1 = (string) (int) round((float) $this->order->total / 2);
         $this->mixedMethod2 = 'Nequi';
         $this->mixedAmount2 = (string) ((int) round((float) $this->order->total) - (int) round((float) $this->order->total / 2));
+
+        // Pre-activar si es mesa (no Para Llevar) y aún hay ítems en cocina sin marcar listos
+        $this->keepTableOccupied = ! $this->order->isTakeaway()
+            && $this->order->items()
+                ->where('status', 'sent')
+                ->whereIn('kitchen_status', ['queued', 'preparing'])
+                ->exists();
+
         $this->showCheckoutModal = true;
     }
 
@@ -784,6 +795,10 @@ class PosTerminal extends Component
             }
 
             // 2. Marcar orden como pagada y amarrar al turno de caja abierto
+            $tableReleasedAt = ($this->order->isTakeaway() || ! $this->keepTableOccupied)
+                ? now()
+                : null;
+
             $this->order->forceFill([
                 'status' => 'paid',
                 'cash_shift_id' => $openShift->id,
@@ -791,6 +806,7 @@ class PosTerminal extends Component
                 'payment_details' => $paymentDetails,
                 'inventory_deducted' => true,
                 'paid_at' => now(),
+                'table_released_at' => $tableReleasedAt,
             ])->save();
 
             // 3. Liberar bloqueo de mesa

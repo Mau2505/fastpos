@@ -23,6 +23,9 @@ class TableMap extends Component
     // Confirmación intencional al abrir mesa libre
     public ?int $confirmingTableNumber = null;
 
+    // Modal de inspección y liberación para mesas con cuenta pagada (table_released_at = null)
+    public ?int $inspectingPaidOrderId = null;
+
     public function mount(): void
     {
         if (session()->has('pos_alert')) {
@@ -178,6 +181,74 @@ class TableMap extends Component
         $this->alertMessage = "Bloqueo liberado en {$order->table_name}. Ya puedes entrar.";
     }
 
+    public function openPaidTableModal(int $orderId): void
+    {
+        $this->inspectingPaidOrderId = $orderId;
+    }
+
+    public function closePaidTableModal(): void
+    {
+        $this->inspectingPaidOrderId = null;
+    }
+
+    public function releasePaidTable(int $orderId): void
+    {
+        $order = Order::query()
+            ->where('id', $orderId)
+            ->where('status', 'paid')
+            ->whereNull('table_released_at')
+            ->first();
+
+        if (! $order) {
+            $this->inspectingPaidOrderId = null;
+
+            return;
+        }
+
+        $order->forceFill([
+            'table_released_at' => now(),
+        ])->save();
+
+        $this->inspectingPaidOrderId = null;
+        $this->alertMessage = "{$order->table_name} liberada correctamente.";
+    }
+
+    public function openNewOrderFromPaidTable(int $orderId)
+    {
+        $paidOrder = Order::query()
+            ->where('id', $orderId)
+            ->where('status', 'paid')
+            ->whereNull('table_released_at')
+            ->first();
+
+        $this->inspectingPaidOrderId = null;
+
+        if (! $paidOrder) {
+            return null;
+        }
+
+        $tableName = $paidOrder->table_name;
+
+        $paidOrder->forceFill([
+            'table_released_at' => now(),
+        ])->save();
+
+        $currentUserId = Auth::id();
+        $newOrder = Order::create([
+            'table_name' => $tableName,
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $currentUserId,
+        ]);
+
+        if ($currentUserId) {
+            $newOrder->acquireLock($currentUserId);
+        }
+
+        return $this->redirectRoute('pos.terminal', ['order' => $newOrder->id], navigate: true);
+    }
+
     public function render()
     {
         // Red de seguridad anti-mesas fantasma: limpiar órdenes abiertas sin ítems activos y bloqueo expirado (>3 min)
@@ -234,28 +305,102 @@ class TableMap extends Component
 
         $openOrdersByTable = $openOrders->keyBy('table_name');
 
-        $tables = collect(range(1, $settings->total_tables))->map(function (int $number) use ($openOrdersByTable, $currentUserId) {
+        // Mesas ya pagadas donde el cliente sigue esperando o comiendo (table_released_at = null)
+        $paidUnreleasedOrders = Order::query()
+            ->where('status', 'paid')
+            ->whereNull('table_released_at')
+            ->where('table_name', 'not like', 'Para Llevar%')
+            ->withSum([
+                'items as active_items_qty' => fn ($q) => $q->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted']),
+            ], 'quantity')
+            ->withCount([
+                'items as kitchen_pending_count' => fn ($q) => $q->where('status', 'sent')->whereIn('kitchen_status', ['queued', 'preparing']),
+                'items as kitchen_ready_count' => fn ($q) => $q->where('status', 'sent')->where('kitchen_status', 'ready'),
+            ])
+            ->latest('id')
+            ->get()
+            ->unique('table_name')
+            ->keyBy('table_name');
+
+        $tables = collect(range(1, $settings->total_tables))->map(function (int $number) use ($openOrdersByTable, $paidUnreleasedOrders, $currentUserId) {
             $name = "Mesa {$number}";
-            /** @var Order|null $order */
-            $order = $openOrdersByTable->get($name);
-            $isLocked = $order ? $order->isLockedFor($currentUserId) : false;
-            $pendingCount = (int) ($order?->pending_items_count ?? 0);
-            $sentCount = (int) ($order?->sent_items_count ?? 0);
+            /** @var Order|null $openOrder */
+            $openOrder = $openOrdersByTable->get($name);
+            /** @var Order|null $paidOrder */
+            $paidOrder = $openOrder ? null : $paidUnreleasedOrders->get($name);
+
+            if ($openOrder) {
+                $isLocked = $openOrder->isLockedFor($currentUserId);
+                $pendingCount = (int) ($openOrder->pending_items_count ?? 0);
+                $sentCount = (int) ($openOrder->sent_items_count ?? 0);
+
+                return [
+                    'number' => $number,
+                    'name' => $name,
+                    'state' => 'open',
+                    'occupied' => true,
+                    'order' => $openOrder,
+                    'is_locked' => $isLocked,
+                    'locked_by_name' => $isLocked ? ($openOrder->lockedBy?->name ?? 'Otro usuario') : null,
+                    'minutes_open' => max(0, (int) $openOrder->created_at->diffInMinutes(now())),
+                    'pending_count' => $pendingCount,
+                    'sent_count' => $sentCount,
+                    'item_status' => $pendingCount > 0 ? 'pending' : ($sentCount > 0 ? 'kitchen' : 'empty'),
+                    'kitchen_pending_count' => 0,
+                    'time_ago' => $openOrder->created_at->locale('es')->diffForHumans(),
+                ];
+            }
+
+            if ($paidOrder) {
+                $kitchenPendingCount = (int) ($paidOrder->kitchen_pending_count ?? 0);
+                $paidSince = $paidOrder->paid_at ?? $paidOrder->updated_at ?? $paidOrder->created_at;
+
+                return [
+                    'number' => $number,
+                    'name' => $name,
+                    'state' => 'paid',
+                    'occupied' => true,
+                    'order' => $paidOrder,
+                    'is_locked' => false,
+                    'locked_by_name' => null,
+                    'minutes_open' => $paidSince ? max(0, (int) $paidSince->diffInMinutes(now())) : 0,
+                    'pending_count' => 0,
+                    'sent_count' => 0,
+                    'item_status' => $kitchenPendingCount > 0 ? 'kitchen' : 'served',
+                    'kitchen_pending_count' => $kitchenPendingCount,
+                    'time_ago' => $paidSince ? $paidSince->locale('es')->diffForHumans() : null,
+                ];
+            }
 
             return [
                 'number' => $number,
                 'name' => $name,
-                'occupied' => $order !== null,
-                'order' => $order,
-                'is_locked' => $isLocked,
-                'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
-                'minutes_open' => $order ? max(0, (int) $order->created_at->diffInMinutes(now())) : 0,
-                'pending_count' => $pendingCount,
-                'sent_count' => $sentCount,
-                'item_status' => $pendingCount > 0 ? 'pending' : ($sentCount > 0 ? 'kitchen' : 'empty'),
-                'time_ago' => $order ? $order->created_at->locale('es')->diffForHumans() : null,
+                'state' => 'free',
+                'occupied' => false,
+                'order' => null,
+                'is_locked' => false,
+                'locked_by_name' => null,
+                'minutes_open' => 0,
+                'pending_count' => 0,
+                'sent_count' => 0,
+                'item_status' => 'empty',
+                'kitchen_pending_count' => 0,
+                'time_ago' => null,
             ];
         });
+
+        $inspectingPaidOrder = $this->inspectingPaidOrderId
+            ? Order::query()
+                ->where('id', $this->inspectingPaidOrderId)
+                ->where('status', 'paid')
+                ->whereNull('table_released_at')
+                ->with([
+                    'items' => fn ($q) => $q
+                        ->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted'])
+                        ->with('product.category'),
+                ])
+                ->first()
+            : null;
 
         $takeawayOrders = $openOrders
             ->filter(fn (Order $order) => str_starts_with($order->table_name, 'Para Llevar'))
@@ -282,6 +427,7 @@ class TableMap extends Component
             'settings' => $settings,
             'tables' => $tables,
             'takeawayOrders' => $takeawayOrders,
+            'inspectingPaidOrder' => $inspectingPaidOrder,
             'occupiedCount' => $occupiedCount,
             'freeCount' => max(0, (int) $settings->total_tables - $occupiedCount),
             'activeSalonTotal' => (float) $openOrders->sum('total'),
