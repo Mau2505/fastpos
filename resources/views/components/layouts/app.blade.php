@@ -201,6 +201,21 @@
                     <livewire:alert-badge />
                 @endif
 
+                {{-- Toggle Sonido Global (Web Audio API) --}}
+                <button type="button"
+                        x-data="{ soundOn: (typeof window.PosSounds !== 'undefined') ? window.PosSounds.isEnabled() : (localStorage.getItem('fastpos_sound_enabled') !== 'false') }"
+                        @pos-sound-state-changed.window="soundOn = $event.detail.enabled"
+                        @click="soundOn = window.PosSounds ? window.PosSounds.toggle('orderPaid') : !soundOn"
+                        :title="soundOn ? 'Sonido activado (clic para silenciar)' : 'Sonido silenciado (clic para activar)'"
+                        :aria-label="soundOn ? 'Silenciar alertas sonoras' : 'Activar alertas sonoras'"
+                        :class="soundOn
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25'
+                            : 'bg-stone-100/90 dark:bg-[#181B20] text-stone-400 border-stone-200 dark:border-stone-800 hover:bg-stone-200 dark:hover:bg-stone-800'"
+                        class="w-9 h-9 rounded-full border flex items-center justify-center text-sm transition cursor-pointer shrink-0">
+                    <span x-show="soundOn">🔊</span>
+                    <span x-show="!soundOn" x-cloak>🔇</span>
+                </button>
+
                 {{-- Toggle Modo Claro / Oscuro --}}
                 <button type="button" onclick="window.toggleFastPosTheme()"
                         title="Cambiar modo claro / oscuro"
@@ -381,6 +396,10 @@
                 @endif
             </div>
         </nav>
+    @endif
+
+    @if ($currentUser)
+        <livewire:live-notifier />
     @endif
 
     @livewireScripts

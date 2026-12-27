@@ -1,7 +1,7 @@
 @php
     $logoUrl = $settings->logoUrl();
 @endphp
-<div wire:poll.5s x-data="{ filter: 'all' }" class="space-y-6">
+<div wire:poll.5s.visible x-data="{ filter: 'all' }" class="space-y-6">
     @if ($alertMessage)
         <div class="px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
             <div class="flex items-center gap-2.5">
@@ -244,15 +244,22 @@
                             {{ (int) ($table['order']->active_items_qty ?? 0) }} {{ (int) ($table['order']->active_items_qty ?? 0) === 1 ? 'ítem' : 'ítems' }}
                         </span>
 
-                        @if ($table['item_status'] === 'pending')
+                        @if ($table['deliverable_count'] > 0)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                🥤 {{ $table['deliverable_count'] }} por entregar
+                            </span>
+                        @elseif ($table['item_status'] === 'pending')
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                 Por enviar
                             </span>
                         @elseif ($table['item_status'] === 'kitchen')
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                🔥 En cocina
+                            </span>
+                        @elseif ($table['all_delivered'])
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                En cocina
+                                ✅ Todo entregado
                             </span>
                         @else
                             <span class="text-[10px] font-semibold text-stone-400">Abierta</span>
@@ -289,13 +296,17 @@
                             {{ (int) ($table['order']->active_items_qty ?? 0) }} {{ (int) ($table['order']->active_items_qty ?? 0) === 1 ? 'ítem' : 'ítems' }}
                         </span>
 
-                        @if ($table['kitchen_pending_count'] > 0)
+                        @if ($table['deliverable_count'] > 0)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                🥤 {{ $table['deliverable_count'] }} por entregar
+                            </span>
+                        @elseif ($table['kitchen_pending_count'] > 0)
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                                 🔥 En cocina
                             </span>
                         @else
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                                🍽️ Servida
+                                ✅ Todo entregado
                             </span>
                         @endif
                     </div>
@@ -457,10 +468,14 @@
                                 <span class="font-semibold text-stone-500 dark:text-stone-400">
                                     {{ (int) ($takeaway->active_items_qty ?? 0) }} ítems
                                 </span>
-                                @if ($tw['item_status'] === 'pending')
+                                @if ($tw['deliverable_count'] > 0)
+                                    <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold">🥤 {{ $tw['deliverable_count'] }} por entregar</span>
+                                @elseif ($tw['item_status'] === 'pending')
                                     <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Por enviar</span>
                                 @elseif ($tw['item_status'] === 'kitchen')
-                                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">En cocina</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">🔥 En cocina</span>
+                                @elseif ($tw['all_delivered'])
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">✅ Todo entregado</span>
                                 @endif
                             </div>
                         </button>
@@ -474,7 +489,17 @@
     @if ($inspectingPaidOrder)
         @php
             $paidItems = $inspectingPaidOrder->items;
-            $kitchenStillPending = $paidItems->where('status', 'sent')->whereIn('kitchen_status', ['queued', 'preparing'])->count();
+            $kitchenStillPending = $paidItems
+                ->filter(fn ($i) => $i->status === 'sent' && (bool) ($i->product?->requires_kitchen ?? true) && in_array($i->kitchen_status, ['queued', 'preparing'], true))
+                ->count();
+            $deliverableInModal = $paidItems
+                ->filter(function ($i): bool {
+                    $isDirect = ! (bool) ($i->product?->requires_kitchen ?? true);
+
+                    return ($isDirect && $i->kitchen_status === 'none')
+                        || (! $isDirect && $i->status === 'sent' && $i->kitchen_status === 'ready');
+                })
+                ->count();
         @endphp
         <div wire:key="table-modal-paid" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-sm p-4">
             <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
@@ -491,7 +516,7 @@
                 </div>
 
                 <div class="p-6 space-y-4">
-                    <div class="flex items-center justify-between p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70">
+                    <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70">
                         <div>
                             <div class="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
                                 Total pagado ({{ $inspectingPaidOrder->payment_method }})
@@ -500,20 +525,43 @@
                                 {{ $settings->formatMoney($inspectingPaidOrder->total) }}
                             </div>
                         </div>
-                        @if ($kitchenStillPending > 0)
-                            <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold">
-                                🔥 {{ $kitchenStillPending }} en cocina
-                            </span>
-                        @else
-                            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                                🍽️ Servida / Lista
-                            </span>
-                        @endif
+                        <div class="flex flex-col items-end gap-1">
+                            @if ($kitchenStillPending > 0)
+                                <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                                    🔥 {{ $kitchenStillPending }} en cocina
+                                </span>
+                            @endif
+                            @if ($deliverableInModal > 0)
+                                <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-bold">
+                                    🥤 {{ $deliverableInModal }} por entregar
+                                </span>
+                            @elseif ($kitchenStillPending === 0)
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                                    ✅ Todo entregado
+                                </span>
+                            @endif
+                        </div>
                     </div>
 
-                    <div class="max-h-52 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#121418]">
+                    @if ($deliverableInModal > 1)
+                        <button type="button"
+                                wire:click="markAllDeliverableAsDelivered({{ $inspectingPaidOrder->id }})"
+                                class="w-full px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-1.5">
+                            <span>&#10003; Entregar todos ({{ $deliverableInModal }})</span>
+                        </button>
+                    @endif
+
+                    <div class="max-h-56 overflow-y-auto divide-y divide-stone-100 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#121418]">
                         @foreach ($paidItems as $pItem)
-                            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                            @php
+                                $isDirectPaid = ! (bool) ($pItem->product?->requires_kitchen ?? true) || $pItem->kitchen_status === 'none';
+                                $isDeliveredPaid = $pItem->kitchen_status === 'delivered';
+                                $canDeliverPaid = ! $isDeliveredPaid && (
+                                    ($isDirectPaid && $pItem->kitchen_status === 'none')
+                                    || (! $isDirectPaid && $pItem->kitchen_status === 'ready')
+                                );
+                            @endphp
+                            <div wire:key="paid-item-{{ $pItem->id }}" class="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
                                 <div class="flex items-center gap-2 min-w-0">
                                     <span class="text-base leading-none shrink-0">{{ \App\Support\MenuIcon::for($pItem->product?->category?->name, $pItem->product?->name) }}</span>
                                     <span class="font-bold text-stone-800 dark:text-stone-100 truncate">
@@ -521,15 +569,38 @@
                                         {{ $pItem->product?->name }}
                                     </span>
                                 </div>
-                                @if ($pItem->kitchen_status === 'ready')
-                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                                        &#10003; Listo
-                                    </span>
-                                @else
-                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-                                        En cocina
-                                    </span>
-                                @endif
+
+                                <div class="shrink-0 flex items-center gap-1.5">
+                                    @if ($isDeliveredPaid)
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                            ✅ Entregado
+                                        </span>
+                                    @elseif ($isDirectPaid)
+                                        <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                            🥤 Por entregar
+                                        </span>
+                                    @elseif ($pItem->kitchen_status === 'ready')
+                                        <span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                            🍽️ Listo
+                                        </span>
+                                    @elseif ($pItem->kitchen_status === 'preparing')
+                                        <span class="px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-300 text-[10px] font-bold">
+                                            👨‍🍳 Preparando
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                            🔥 En cocina
+                                        </span>
+                                    @endif
+
+                                    @if ($canDeliverPaid)
+                                        <button type="button"
+                                                wire:click="markItemDelivered({{ $pItem->id }})"
+                                                class="px-2 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-[10px] font-bold shadow-xs transition cursor-pointer">
+                                            &#10003; Entregar
+                                        </button>
+                                    @endif
+                                </div>
                             </div>
                         @endforeach
                     </div>

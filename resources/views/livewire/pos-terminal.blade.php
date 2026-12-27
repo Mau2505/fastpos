@@ -29,7 +29,7 @@
     {{-- Actualización en vivo cada 5s dentro de un contenedor permanente con wire:key para nunca desplazar nodos en morphdom --}}
     <div wire:key="pos-poller" class="hidden" aria-hidden="true">
         @if (! $hasOpenModal && $order->status === 'open')
-            <div wire:key="pos-poller-active" wire:poll.5s></div>
+            <div wire:key="pos-poller-active" wire:poll.5s.visible></div>
         @endif
     </div>
 
@@ -580,7 +580,7 @@
                             <span class="font-mono font-bold text-stone-900 dark:text-stone-100">{{ $pendingCount }}</span>
                         </div>
                         <div class="flex justify-between">
-                            <span>Ítems en cocina (descontados):</span>
+                            <span>Ítems confirmados (descontados):</span>
                             <span class="font-mono font-bold text-amber-700 dark:text-amber-400">{{ $sentCount }}</span>
                         </div>
                         <div class="flex justify-between pt-1 border-t border-stone-200 dark:border-stone-800">
@@ -600,7 +600,7 @@
                             Motivo de anulación (obligatorio)
                         </label>
                         <input type="text" wire:model="cancelOrderReason"
-                               placeholder="Ej: Cliente se retiró, error de mesa..."
+                               placeholder="{{ $isTakeaway ? 'Ej: Cliente desistió del pedido...' : 'Ej: Cliente se retiró, error de mesa...' }}"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
                     </div>
 
@@ -630,7 +630,7 @@
                                placeholder="••••"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-base font-mono font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-rose-500">
                         <p class="text-[11px] text-amber-800 dark:text-amber-400">
-                            Confirmación obligatoria de administrador para anular toda la orden y liberar la mesa.
+                            {{ $isTakeaway ? 'Confirmación obligatoria de administrador para anular toda la orden Para Llevar.' : 'Confirmación obligatoria de administrador para anular toda la orden y liberar la mesa.' }}
                         </p>
                     </div>
 
@@ -659,8 +659,15 @@
                             🧾
                         </span>
                         <div class="min-w-0">
-                            <h2 class="text-lg font-bold truncate">Cobrar {{ $order->table_name }}</h2>
-                            <p class="text-xs text-stone-400 font-mono">Orden #{{ $order->id }} &middot; {{ $activeItems->sum('quantity') }} ítem(s)</p>
+                            <h2 class="text-lg font-bold truncate">
+                                {{ $isTakeaway ? 'Cobrar Pedido Para Llevar' : 'Cobrar ' . $order->table_name }}
+                            </h2>
+                            <p class="text-xs text-stone-400 font-mono">
+                                @if ($isTakeaway)
+                                    {{ $order->table_name }} &middot;
+                                @endif
+                                Orden #{{ $order->id }} &middot; {{ $activeItems->sum('quantity') }} ítem(s)
+                            </p>
                         </div>
                     </div>
                     <button wire:click="closeCheckoutModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer shrink-0">&times;</button>
@@ -797,7 +804,7 @@
                         </div>
                     @endif
 
-                    @if (! $order->isTakeaway() && ! $order->isSplitSubAccount())
+                    @if (! $isTakeaway && ! $order->isSplitSubAccount())
                         <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border transition cursor-pointer {{ $keepTableOccupied ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800' : 'bg-[#FAF9F6] dark:bg-[#121418] border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700' }}">
                             <div class="min-w-0">
                                 <div class="text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 leading-snug">
@@ -1150,7 +1157,9 @@
                             </div>
                         </div>
                         <div class="p-2.5 rounded-xl bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Restante en Mesa</div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                                {{ $isTakeaway ? 'Restante en Cuenta' : 'Restante en Mesa' }}
+                            </div>
                             <div class="text-lg font-mono font-bold tabular-nums text-stone-900 dark:text-stone-100">
                                 {{ $settings->formatMoney($splitRemainingTotal) }}
                             </div>

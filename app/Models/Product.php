@@ -16,11 +16,13 @@ class Product extends Model
         'description',
         'price',
         'is_active',
+        'requires_kitchen',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'is_active' => 'boolean',
+        'requires_kitchen' => 'boolean',
     ];
 
     public function category(): BelongsTo

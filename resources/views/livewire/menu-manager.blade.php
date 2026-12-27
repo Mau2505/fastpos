@@ -342,10 +342,26 @@
                         <div class="flex items-center pt-5">
                             <label class="inline-flex items-center gap-2.5 cursor-pointer">
                                 <input type="checkbox" wire:model="productIsActive" class="w-4 h-4 rounded text-orange-600 focus:ring-orange-500">
-                                <span class="text-sm font-semibold text-stone-800">Producto visible en el POS</span>
+                                <span class="text-sm font-semibold text-stone-800 dark:text-stone-200">Producto visible en el POS</span>
                             </label>
                         </div>
                     </div>
+
+                    {{-- Toggle Enviar a Cocina (KDS) --}}
+                    <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border transition cursor-pointer {{ $productRequiresKitchen ? 'bg-orange-50/70 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800/70' : 'bg-sky-50/70 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800/70' }}">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-stone-900 dark:text-stone-100">
+                                Enviar a Cocina (KDS)
+                            </div>
+                            <div class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                                Desactívalo para aguas, gaseosas o productos de entrega directa en barra/caja.
+                            </div>
+                        </div>
+                        <span class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" wire:model.live="productRequiresKitchen" class="sr-only peer">
+                            <span class="w-11 h-6 rounded-full bg-stone-300 dark:bg-stone-700 peer-checked:bg-orange-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+                        </span>
+                    </label>
 
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Descripción (opcional)</label>

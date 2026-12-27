@@ -148,9 +148,16 @@
                                                 <h3 class="text-lg font-extrabold text-stone-900 dark:text-stone-100 leading-snug group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
                                                     {{ $product->name }}
                                                 </h3>
-                                                <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                                                    {{ $product->category?->name ?? 'General' }}
-                                                </span>
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                                                        {{ $product->category?->name ?? 'General' }}
+                                                    </span>
+                                                    @if (! $product->requires_kitchen)
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                                            🥤 Directo
+                                                        </span>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
 
@@ -341,8 +348,15 @@
                                                     {{ $itemEmoji }}
                                                 </span>
                                                 <div class="min-w-0 flex-1">
-                                                    <div class="font-semibold text-stone-900 dark:text-stone-100 text-sm leading-snug truncate">
-                                                        {{ $product->name }}
+                                                    <div class="flex items-center gap-1.5 min-w-0">
+                                                        <span class="font-semibold text-stone-900 dark:text-stone-100 text-sm leading-snug truncate">
+                                                            {{ $product->name }}
+                                                        </span>
+                                                        @if (! $product->requires_kitchen)
+                                                            <span class="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
+                                                                🥤 Directo
+                                                            </span>
+                                                        @endif
                                                     </div>
                                                     @if ($previewText)
                                                         <div class="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">

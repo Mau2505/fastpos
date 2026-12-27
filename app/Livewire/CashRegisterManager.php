@@ -86,9 +86,7 @@ class CashRegisterManager extends Component
 
     public function openShift(CashShiftService $service): void
     {
-        if (! Auth::user()?->canCharge()) {
-            return;
-        }
+        abort_unless(Auth::user()?->canCharge(), 403);
 
         $validated = $this->validate([
             'openingAmount' => ['required', 'numeric', 'min:0'],
@@ -117,6 +115,7 @@ class CashRegisterManager extends Component
 
     public function openMovementModal(string $type): void
     {
+        abort_unless(Auth::user()?->canCharge(), 403);
         $this->resetValidation();
         $this->movementType = in_array($type, ['inflow', 'outflow'], true) ? $type : 'outflow';
         $this->movementAmount = '';
@@ -131,9 +130,7 @@ class CashRegisterManager extends Component
 
     public function saveMovement(CashShiftService $service): void
     {
-        if (! Auth::user()?->canCharge()) {
-            return;
-        }
+        abort_unless(Auth::user()?->canCharge(), 403);
 
         $openShift = $service->getCurrentOpenShift();
         if (! $openShift) {
@@ -173,9 +170,7 @@ class CashRegisterManager extends Component
 
     public function openCloseModal(CashShiftService $service): void
     {
-        if (! Auth::user()?->canCharge()) {
-            return;
-        }
+        abort_unless(Auth::user()?->canCharge(), 403);
 
         if (! $service->getCurrentOpenShift()) {
             return;
@@ -195,9 +190,7 @@ class CashRegisterManager extends Component
 
     public function confirmCloseShift(CashShiftService $service): void
     {
-        if (! Auth::user()?->canCharge()) {
-            return;
-        }
+        abort_unless(Auth::user()?->canCharge(), 403);
 
         $openShift = $service->getCurrentOpenShift();
         if (! $openShift) {
@@ -239,9 +232,7 @@ class CashRegisterManager extends Component
 
     public function viewShiftReceipt(int $shiftId): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $this->receiptShiftId = $shiftId;
         $this->showReceiptModal = true;

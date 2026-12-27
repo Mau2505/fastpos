@@ -8,6 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\InventoryDeductionService;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -51,14 +52,24 @@ class InventoryDashboard extends Component
 
     public string $feedbackTone = 'success';
 
+    public function mount()
+    {
+        if (! Auth::user()?->isAdmin()) {
+            session()->flash('pos_alert', 'Solo el administrador puede acceder al módulo de Inventario.');
+
+            return $this->redirectRoute('pos.tables', navigate: true);
+        }
+    }
+
     #[On('inventory-updated')]
     public function refreshDashboard(): void
     {
-        // Re-renderiza automáticamente con datos frescos
+        abort_unless(Auth::user()?->isAdmin(), 403);
     }
 
     public function openPurchaseModal(?int $ingredientId = null): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $ingredient = $ingredientId
             ? Ingredient::find($ingredientId)
@@ -86,6 +97,8 @@ class InventoryDashboard extends Component
 
     public function savePurchase(InventoryDeductionService $service): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
+
         $validated = $this->validate([
             'purchaseIngredientId' => ['required', 'integer', 'exists:ingredients,id'],
             'purchaseQuantity' => ['required', 'numeric', 'gt:0'],
@@ -115,6 +128,7 @@ class InventoryDashboard extends Component
 
     public function openWasteModal(?int $ingredientId = null): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $this->wasteIngredientId = $ingredientId ?? Ingredient::query()->orderBy('name')->value('id');
         $this->wasteQuantity = '';
@@ -129,6 +143,8 @@ class InventoryDashboard extends Component
 
     public function saveManualWaste(InventoryDeductionService $service): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
+
         $validated = $this->validate([
             'wasteIngredientId' => ['required', 'integer', 'exists:ingredients,id'],
             'wasteQuantity' => ['required', 'numeric', 'gt:0'],

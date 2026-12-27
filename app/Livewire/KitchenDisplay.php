@@ -4,8 +4,10 @@ namespace App\Livewire;
 
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PosNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -17,13 +19,13 @@ class KitchenDisplay extends Component
     public string $viewMode = 'active';
 
     /** @var array<int, int> */
-    public array $seenItemIds = [];
+    public array $knownItemIds = [];
 
     public ?string $feedbackMessage = null;
 
     public function mount(): void
     {
-        $this->seenItemIds = $this->fetchActiveItemIds();
+        $this->knownItemIds = $this->fetchActiveItemIds();
     }
 
     public function setViewMode(string $mode): void
@@ -79,6 +81,14 @@ class KitchenDisplay extends Component
             'kitchen_ready_at' => now(),
         ])->save();
 
+        $tableName = Order::query()->whereKey($item->order_id)->value('table_name') ?? "Orden #{$item->order_id}";
+        PosNotification::record(
+            'order_ready',
+            'Comida Lista',
+            "Cocina marcó lista la comida de {$tableName}",
+            Auth::id()
+        );
+
         $this->dispatch('kitchen-updated');
     }
 
@@ -97,6 +107,14 @@ class KitchenDisplay extends Component
             ]);
 
         if ($updated > 0) {
+            $tableName = Order::query()->whereKey($orderId)->value('table_name') ?? "Orden #{$orderId}";
+            PosNotification::record(
+                'order_ready',
+                'Comida Lista',
+                "Cocina marcó lista la comida de {$tableName}",
+                Auth::id()
+            );
+
             $this->feedbackMessage = "Comanda #{$orderId} marcada como lista.";
             $this->dispatch('kitchen-updated');
         }
@@ -117,7 +135,7 @@ class KitchenDisplay extends Component
             ]);
 
         if ($updated > 0) {
-            $this->seenItemIds = $this->fetchActiveItemIds();
+            $this->knownItemIds = $this->fetchActiveItemIds();
             $this->feedbackMessage = "Comanda #{$orderId} devuelta a cocina.";
             $this->dispatch('kitchen-updated');
         }
@@ -142,6 +160,30 @@ class KitchenDisplay extends Component
         return OrderItem::query()
             ->where('status', 'sent')
             ->whereIn('kitchen_status', ['queued', 'preparing'])
+            ->where('kitchen_status', '!=', 'none')
+            ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true))
+            ->whereHas('order', function (Builder $q): void {
+                $q->where('status', 'open')
+                    ->orWhere(function (Builder $pq): void {
+                        $pq->where('status', 'paid')
+                            ->where('paid_at', '>=', now()->subHours(2));
+                    });
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    protected function fetchQueuedItemIds(): array
+    {
+        return OrderItem::query()
+            ->where('status', 'sent')
+            ->where('kitchen_status', 'queued')
+            ->where('kitchen_status', '!=', 'none')
+            ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true))
             ->whereHas('order', function (Builder $q): void {
                 $q->where('status', 'open')
                     ->orWhere(function (Builder $pq): void {
@@ -156,25 +198,30 @@ class KitchenDisplay extends Component
 
     public function render()
     {
+        $currentQueuedItemIds = $this->fetchQueuedItemIds();
         $currentActiveItemIds = $this->fetchActiveItemIds();
 
-        // Detectar nuevos ítems llegados en el polling para disparar alerta sonora
-        $newItems = array_diff($currentActiveItemIds, $this->seenItemIds);
+        // Detectar ítems nuevos en estado 'queued' durante el polling para disparar alerta sonora
+        $newItems = array_diff($currentQueuedItemIds, $this->knownItemIds);
         if (! empty($newItems)) {
-            $this->dispatch('kds-new-order');
+            $this->dispatch('pos-sound', type: 'newOrder');
         }
-        $this->seenItemIds = $currentActiveItemIds;
+        $this->knownItemIds = $currentActiveItemIds;
 
-        // Comandas activas (con al menos 1 ítem sent en queued/preparing)
+        // Comandas activas (con al menos 1 ítem sent en queued/preparing que requiera cocina)
         $activeOrders = $this->eligibleOrdersQuery()
             ->whereHas('items', function (Builder $q): void {
                 $q->where('status', 'sent')
-                    ->whereIn('kitchen_status', ['queued', 'preparing']);
+                    ->whereIn('kitchen_status', ['queued', 'preparing'])
+                    ->where('kitchen_status', '!=', 'none')
+                    ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true));
             })
             ->with([
                 'items' => function ($q): void {
                     $q->where('status', 'sent')
                         ->whereIn('kitchen_status', ['queued', 'preparing'])
+                        ->where('kitchen_status', '!=', 'none')
+                        ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true))
                         ->with([
                             'product',
                             'modifiers.originalIngredient',
@@ -215,16 +262,22 @@ class KitchenDisplay extends Component
         $completedOrders = Order::query()
             ->whereHas('items', function (Builder $q): void {
                 $q->where('status', 'sent')
-                    ->where('kitchen_status', 'ready');
+                    ->where('kitchen_status', 'ready')
+                    ->where('kitchen_status', '!=', 'none')
+                    ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true));
             })
             ->whereDoesntHave('items', function (Builder $q): void {
                 $q->where('status', 'sent')
-                    ->whereIn('kitchen_status', ['queued', 'preparing']);
+                    ->whereIn('kitchen_status', ['queued', 'preparing'])
+                    ->where('kitchen_status', '!=', 'none')
+                    ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true));
             })
             ->with([
                 'items' => function ($q): void {
                     $q->where('status', 'sent')
                         ->where('kitchen_status', 'ready')
+                        ->where('kitchen_status', '!=', 'none')
+                        ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true))
                         ->with([
                             'product',
                             'modifiers.originalIngredient',

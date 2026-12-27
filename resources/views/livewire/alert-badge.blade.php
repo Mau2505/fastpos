@@ -4,7 +4,7 @@
         return rtrim(rtrim($formatted, '0'), '.');
     };
 @endphp
-<div wire:poll.30s="refreshCounts"
+<div wire:poll.30s.visible="refreshCounts"
      x-data="{ open: false, tab: 'all' }"
      @keydown.escape.window="open = false"
      @click.outside="open = false"

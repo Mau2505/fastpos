@@ -222,6 +222,7 @@ class FastFoodSeeder extends Seeder
             'description' => 'Bebida refrescante fría 400ml.',
             'price' => 4500,
             'is_active' => true,
+            'requires_kitchen' => false,
         ]);
 
         ProductRecipe::firstOrCreate(
@@ -274,6 +275,7 @@ class FastFoodSeeder extends Seeder
             'description' => 'Botella de agua pura fría 600ml.',
             'price' => 3500,
             'is_active' => true,
+            'requires_kitchen' => false,
         ]);
 
         ProductRecipe::firstOrCreate(

@@ -37,7 +37,9 @@ class KitchenBadge extends Component
             })
             ->whereHas('items', function (Builder $q): void {
                 $q->where('status', 'sent')
-                    ->whereIn('kitchen_status', ['queued', 'preparing']);
+                    ->whereIn('kitchen_status', ['queued', 'preparing'])
+                    ->where('kitchen_status', '!=', 'none')
+                    ->whereHas('product', fn (Builder $pq) => $pq->where('requires_kitchen', true));
             })
             ->count();
     }

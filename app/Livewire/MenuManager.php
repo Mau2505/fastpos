@@ -38,6 +38,8 @@ class MenuManager extends Component
 
     public bool $productIsActive = true;
 
+    public bool $productRequiresKitchen = true;
+
     /** @var array<int, array{ingredient_id: string|int, quantity: string|float, is_removable: bool}> */
     public array $recipeRows = [];
 
@@ -95,6 +97,7 @@ class MenuManager extends Component
 
     public function openProductModal(?int $productId = null): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $this->editingProductId = $productId;
 
@@ -105,6 +108,7 @@ class MenuManager extends Component
             $this->productPrice = (string) (float) $product->price;
             $this->productDescription = (string) ($product->description ?? '');
             $this->productIsActive = (bool) $product->is_active;
+            $this->productRequiresKitchen = (bool) $product->requires_kitchen;
             $this->recipeRows = $product->recipes->map(fn (ProductRecipe $r) => [
                 'ingredient_id' => (string) $r->ingredient_id,
                 'quantity' => (string) (float) $r->quantity,
@@ -116,6 +120,7 @@ class MenuManager extends Component
             $this->productPrice = '';
             $this->productDescription = '';
             $this->productIsActive = true;
+            $this->productRequiresKitchen = true;
             $this->recipeRows = [
                 ['ingredient_id' => '', 'quantity' => '1', 'is_removable' => true],
             ];
@@ -146,9 +151,7 @@ class MenuManager extends Component
 
     public function saveProduct(): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $validated = $this->validate([
             'productName' => ['required', 'string', 'min:2', 'max:120'],
@@ -156,6 +159,7 @@ class MenuManager extends Component
             'productPrice' => ['required', 'numeric', 'min:0'],
             'productDescription' => ['nullable', 'string', 'max:500'],
             'productIsActive' => ['boolean'],
+            'productRequiresKitchen' => ['boolean'],
             'recipeRows' => ['array'],
             'recipeRows.*.ingredient_id' => ['nullable', 'integer', 'exists:ingredients,id'],
             'recipeRows.*.quantity' => ['nullable', 'numeric', 'gt:0'],
@@ -177,6 +181,7 @@ class MenuManager extends Component
                 'price' => round((float) $validated['productPrice'], 2),
                 'description' => trim((string) ($validated['productDescription'] ?? '')) ?: null,
                 'is_active' => (bool) $validated['productIsActive'],
+                'requires_kitchen' => (bool) $validated['productRequiresKitchen'],
             ])->save();
 
             // Sincronizar receta evitando duplicados de ingredient_id
@@ -210,9 +215,7 @@ class MenuManager extends Component
 
     public function deleteProduct(int $productId): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $product = Product::find($productId);
         if ($product) {
@@ -227,6 +230,7 @@ class MenuManager extends Component
 
     public function openIngredientModal(?int $ingredientId = null): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $this->editingIngredientId = $ingredientId;
 
@@ -263,9 +267,7 @@ class MenuManager extends Component
 
     public function saveIngredient(): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $rules = [
             'ingName' => ['required', 'string', 'min:2', 'max:120'],
@@ -318,9 +320,7 @@ class MenuManager extends Component
 
     public function deleteIngredient(int $ingredientId): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $ing = Ingredient::find($ingredientId);
         if ($ing) {
@@ -336,6 +336,7 @@ class MenuManager extends Component
 
     public function openCategoryModal(?int $categoryId = null): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $this->editingCategoryId = $categoryId;
 
@@ -360,9 +361,7 @@ class MenuManager extends Component
 
     public function saveCategory(): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $validated = $this->validate([
             'catName' => ['required', 'string', 'min:2', 'max:80'],
@@ -390,9 +389,7 @@ class MenuManager extends Component
 
     public function deleteCategory(int $categoryId): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $cat = Category::find($categoryId);
         if ($cat) {

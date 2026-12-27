@@ -44,6 +44,7 @@ class UserManager extends Component
 
     public function openCreateModal(): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $this->errorMessage = null;
         $this->editingUserId = null;
@@ -57,6 +58,7 @@ class UserManager extends Component
 
     public function openEditModal(int $userId): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
         $this->resetValidation();
         $this->errorMessage = null;
 
@@ -78,9 +80,7 @@ class UserManager extends Component
 
     public function toggleActive(int $userId): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         if ($userId === Auth::id()) {
             $this->errorMessage = 'No puedes desactivar tu propio usuario administrador.';
@@ -100,9 +100,7 @@ class UserManager extends Component
 
     public function saveUser(): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $isEditingSelf = $this->editingUserId !== null && $this->editingUserId === Auth::id();
 

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Livewire\KitchenDisplay;
+use App\Livewire\PosTerminal;
+use App\Livewire\TableMap;
 use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -223,5 +225,77 @@ class KitchenDisplayTest extends TestCase
         $item->refresh();
         $this->assertSame('queued', $item->kitchen_status);
         $this->assertNull($item->kitchen_ready_at);
+    }
+
+    public function test_kitchen_display_dispatches_new_order_sound_only_for_new_queued_items_after_mount(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 7',
+            'status' => 'open',
+            'subtotal' => 7000,
+            'total' => 7000,
+            'user_id' => $admin->id,
+        ]);
+
+        // Al montar vacío NO debe disparar sonido
+        $kds = Livewire::actingAs($admin)
+            ->test(KitchenDisplay::class)
+            ->assertNotDispatched('pos-sound');
+
+        // Entra un nuevo ítem en cola ('queued') desde otra terminal -> en el siguiente refresh suena 'newOrder'
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $papas->id,
+            'quantity' => 1,
+            'unit_price' => 7000,
+            'modifiers_price' => 0,
+            'line_total' => 7000,
+            'status' => 'sent',
+            'sent_to_kitchen' => true,
+            'kitchen_status' => 'queued',
+            'sent_to_kitchen_at' => now(),
+            'inventory_deducted' => true,
+        ]);
+
+        $kds->call('$refresh')
+            ->assertDispatched('pos-sound', type: 'newOrder');
+    }
+
+    public function test_table_map_dispatches_order_ready_sound_and_pos_terminal_dispatches_sent_sound(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $mesero = User::where('email', 'mesero1@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 8',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $mesero->id,
+        ]);
+
+        // 1. Al enviar a cocina en PosTerminal, dispara sonido 'sent'
+        Livewire::actingAs($mesero)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $papas->id)
+            ->call('sendToKitchen')
+            ->assertDispatched('pos-sound', type: 'sent');
+
+        // 2. TableMap al montar NO dispara sonido
+        $tableMap = Livewire::actingAs($mesero)
+            ->test(TableMap::class)
+            ->assertNotDispatched('pos-sound');
+
+        // 3. Cocina marca el pedido como 'ready' -> en el siguiente poll de TableMap suena 'orderReady'
+        Livewire::actingAs($admin)
+            ->test(KitchenDisplay::class)
+            ->call('markOrderReady', $order->id);
+
+        $tableMap->call('$refresh')
+            ->assertDispatched('pos-sound', type: 'orderReady');
     }
 }

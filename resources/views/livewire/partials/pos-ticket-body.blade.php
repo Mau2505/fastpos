@@ -13,9 +13,13 @@
         </div>
 
         <div class="shrink-0 flex items-center gap-1.5">
-            @if ($pendingCount > 0)
-                <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold tabular-nums" title="Ítems por enviar">
-                    {{ $pendingCount }} pend.
+            @if ($pendingKitchenCount > 0)
+                <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold tabular-nums" title="Ítems por enviar a cocina">
+                    {{ $pendingKitchenCount }} cocina
+                </span>
+            @elseif ($pendingDirectCount > 0)
+                <span class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-mono font-bold tabular-nums" title="Productos de entrega directa">
+                    {{ $pendingDirectCount }} directo
                 </span>
             @endif
             <span class="px-2.5 py-1 rounded-full bg-orange-600/20 text-orange-400 border border-orange-500/30 text-xs font-mono font-bold tabular-nums">
@@ -24,15 +28,32 @@
         </div>
     </div>
 
+    {{-- Atajo rápido para entregar todos los ítems listos/directos en 1 clic --}}
+    @if ($canManageDelivery && $deliverableItemsCount > 1)
+        <div class="shrink-0 px-3.5 pt-2.5">
+            <button type="button"
+                    wire:click="markAllDeliverableAsDelivered"
+                    class="w-full px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-1.5">
+                <span>&#10003; Entregar todos ({{ $deliverableItemsCount }})</span>
+            </button>
+        </div>
+    @endif
+
     {{-- Lista de ítems con scroll independiente --}}
     <div class="flex-1 min-h-0 overflow-y-auto pos-scroll px-3.5 py-3 space-y-2.5">
         @forelse ($activeItems as $item)
             @php
                 $isPending = $item->status === 'pending';
+                $isDirectItem = ! (bool) ($item->product?->requires_kitchen ?? true) || $item->kitchen_status === 'none';
+                $isDelivered = $item->kitchen_status === 'delivered';
+                $canDeliverItem = $canManageDelivery && ! $isDelivered && (
+                    ($isDirectItem && $item->kitchen_status === 'none')
+                    || (! $isDirectItem && ! $isPending && $item->kitchen_status === 'ready')
+                );
                 $itemEmoji = \App\Support\MenuIcon::for($item->product?->category?->name, $item->product?->name);
             @endphp
             <div wire:key="ticket-item-{{ $item->id }}"
-                 class="rounded-xl border border-l-4 p-3 transition {{ $isPending ? 'border-l-amber-500 border-stone-200/80 dark:border-stone-800 bg-amber-50/40 dark:bg-[#1B1F27]' : 'border-l-emerald-500 border-stone-200/70 dark:border-stone-800/80 bg-stone-50/60 dark:bg-[#181C23]' }}">
+                 class="rounded-xl border border-l-4 p-3 transition {{ $isDelivered ? 'border-l-emerald-500 border-stone-200/70 dark:border-stone-800/80 bg-emerald-50/30 dark:bg-[#161D1A]' : ($isDirectItem ? 'border-l-sky-500 border-stone-200/80 dark:border-stone-800 bg-sky-50/40 dark:bg-[#1B1F27]' : ($isPending ? 'border-l-amber-500 border-stone-200/80 dark:border-stone-800 bg-amber-50/40 dark:bg-[#1B1F27]' : 'border-l-emerald-500 border-stone-200/70 dark:border-stone-800/80 bg-stone-50/60 dark:bg-[#181C23]')) }}">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="flex items-start gap-2.5 flex-1 min-w-0">
                         <span class="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-base shrink-0 mt-0.5">
@@ -41,22 +62,46 @@
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="font-extrabold text-sm text-stone-900 dark:text-stone-100 leading-snug">
-                                    <span class="font-mono {{ $isPending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">{{ $item->quantity }}x</span>
+                                    <span class="font-mono {{ $isDelivered ? 'text-emerald-600 dark:text-emerald-400' : ($isDirectItem ? 'text-sky-600 dark:text-sky-400' : ($isPending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')) }}">{{ $item->quantity }}x</span>
                                     {{ $item->product->name }}
                                 </span>
                             </div>
 
                             <div class="mt-1 flex items-center gap-1.5 flex-wrap">
-                                @if ($isPending)
+                                @if ($isDelivered)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
+                                        ✅ Entregado
+                                    </span>
+                                @elseif ($isDirectItem)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300/70 dark:border-sky-800/70">
+                                        🥤 Por entregar
+                                    </span>
+                                @elseif ($isPending)
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         Por enviar
                                     </span>
+                                @elseif ($item->kitchen_status === 'ready')
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300/70 dark:border-sky-800/70">
+                                        🍽️ Listo
+                                    </span>
+                                @elseif ($item->kitchen_status === 'preparing')
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 dark:bg-orange-950/70 text-orange-800 dark:text-orange-300 border border-orange-300/70 dark:border-orange-800/70">
+                                        👨‍🍳 Preparando
+                                    </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         En cocina
                                     </span>
+                                @endif
+
+                                @if ($canDeliverItem)
+                                    <button type="button"
+                                            wire:click="markItemDelivered({{ $item->id }})"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-xs transition cursor-pointer">
+                                        &#10003; Entregar
+                                    </button>
                                 @endif
 
                                 @foreach ($item->modifiers as $mod)
@@ -174,14 +219,28 @@
 
         @if ($order->status === 'open')
             <div class="space-y-2 pt-1.5">
-                @if ($pendingCount > 0)
+                @if ($pendingKitchenCount > 0)
                     <button type="button"
                             wire:click="sendToKitchen"
                             class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2">
                         <span class="text-base leading-none">🔥</span>
-                        <span>Enviar a Cocina ({{ $pendingCount }})</span>
+                        <span>Enviar a Cocina ({{ $pendingKitchenCount }})</span>
                     </button>
-                @elseif ($sentCount > 0)
+                @elseif ($pendingDirectCount > 0)
+                    {{-- SOLO productos directos: se oculta completamente "Enviar a Cocina" --}}
+                    <div class="w-full px-3.5 py-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/60 text-sky-700 dark:text-sky-300 font-semibold text-xs flex items-center justify-center gap-1.5 text-center">
+                        <span>🥤 Entrega directa — No requiere cocina</span>
+                    </div>
+
+                    @if (! $canCharge)
+                        <button type="button"
+                                wire:click="confirmDirectOrder"
+                                class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2">
+                            <span class="text-base leading-none">🔔</span>
+                            <span>Confirmar y Avisar a Caja</span>
+                        </button>
+                    @endif
+                @elseif ($sentKitchenCount > 0)
                     <div class="flex items-center gap-2">
                         <button type="button"
                                 disabled
@@ -198,6 +257,10 @@
                             <span>Reimprimir</span>
                         </button>
                     </div>
+                @elseif ($sentDirectCount > 0)
+                    <div class="w-full px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5">
+                        <span>&#10003; Pedido directo listo para caja</span>
+                    </div>
                 @else
                     <button type="button"
                             disabled
@@ -211,7 +274,7 @@
                             @disabled($activeItems->isEmpty())
                             class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:bg-stone-300 dark:disabled:bg-stone-800 disabled:text-stone-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition cursor-pointer inline-flex items-center justify-center gap-2">
                         <span class="text-base leading-none">💵</span>
-                        <span>Cobrar Mesa</span>
+                        <span>{{ $isTakeaway ? 'Cobrar Para Llevar' : 'Cobrar ' . $order->table_name }}</span>
                     </button>
                 @else
                     <button wire:click="backToTables"

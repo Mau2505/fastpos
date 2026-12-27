@@ -40,6 +40,8 @@ class ReportsManager extends Component
 
     public function setPreset(string $preset): void
     {
+        abort_unless(Auth::user()?->isAdmin(), 403);
+
         if (! in_array($preset, ['today', 'yesterday', 'week', 'month', 'custom'], true)) {
             return;
         }

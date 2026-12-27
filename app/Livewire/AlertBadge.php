@@ -24,6 +24,10 @@ class AlertBadge extends Component
     #[On('inventory-updated')]
     public function refreshCounts(): void
     {
+        if (! Auth::user()?->canCharge()) {
+            return;
+        }
+
         $ingredients = Ingredient::query()->get(['id', 'current_stock', 'min_stock']);
 
         $this->criticalCount = $ingredients->where('stock_status', 'critical')->count();

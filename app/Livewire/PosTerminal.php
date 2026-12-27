@@ -9,6 +9,7 @@ use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
+use App\Models\PosNotification;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\CashShiftService;
@@ -233,6 +234,7 @@ class PosTerminal extends Component
                 'notes' => null,
                 'sent_to_kitchen' => false,
                 'status' => 'pending',
+                'kitchen_status' => $product->requires_kitchen ? 'queued' : 'none',
                 'inventory_deducted' => false,
             ]);
         }
@@ -372,6 +374,7 @@ class PosTerminal extends Component
                 'notes' => trim($this->modalNotes) !== '' ? trim($this->modalNotes) : null,
                 'sent_to_kitchen' => false,
                 'status' => 'pending',
+                'kitchen_status' => $product->requires_kitchen ? 'queued' : 'none',
                 'inventory_deducted' => false,
             ]);
 
@@ -506,7 +509,16 @@ class PosTerminal extends Component
         }
 
         $finalReason = $reason !== '' ? $reason : null;
+        $tableName = $this->order->table_name;
         $deductionService->cancelOrderItem($item, $resolution, $finalReason);
+
+        $actorName = Auth::user()?->name ?? 'Usuario';
+        PosNotification::record(
+            'order_cancelled',
+            'Cancelación',
+            "{$actorName} canceló un ítem en {$tableName}",
+            Auth::id()
+        );
 
         $this->order->refresh();
         $this->closeCancelModal();
@@ -582,6 +594,14 @@ class PosTerminal extends Component
 
         $deductionService->cancelEntireOrder($this->order, $resolution, $fullReason);
 
+        $actorName = Auth::user()?->name ?? 'Usuario';
+        PosNotification::record(
+            'order_cancelled',
+            'Cancelación',
+            "{$actorName} canceló la orden en {$tableName}",
+            Auth::id()
+        );
+
         $this->closeCancelOrderModal();
         $this->dispatch('inventory-updated');
         session()->flash('pos_alert', "Venta de {$tableName} anulada correctamente.");
@@ -634,7 +654,10 @@ class PosTerminal extends Component
             $this->order->releaseLock();
         }
 
-        session()->flash('pos_alert', "Mesa liberada ({$tableName}).");
+        $releaseMsg = $this->order->isTakeaway()
+            ? "Pedido liberado ({$tableName})."
+            : "Mesa liberada ({$tableName}).";
+        session()->flash('pos_alert', $releaseMsg);
 
         return $this->redirectRoute('pos.tables', navigate: true);
     }
@@ -645,11 +668,30 @@ class PosTerminal extends Component
             return;
         }
 
+        // Guarda estricta: si no hay ítems pendientes que requieran cocina ($pendingKitchenCount === 0),
+        // no ejecutar envío a cocina ni disparar notificaciones.
+        $hasPendingKitchenItems = $this->order->items()
+            ->where('status', 'pending')
+            ->where('inventory_deducted', false)
+            ->whereHas('product', fn ($q) => $q->where('requires_kitchen', true))
+            ->exists();
+
+        if (! $hasPendingKitchenItems) {
+            $hasPendingDirectItems = $this->order->items()
+                ->where('status', 'pending')
+                ->where('inventory_deducted', false)
+                ->exists();
+
+            if (! $hasPendingDirectItems) {
+                $this->statusNotice = 'No hay platillos nuevos por enviar a cocina.';
+            }
+
+            return;
+        }
+
         $sentItems = $deductionService->sendPendingItemsToKitchen($this->order);
 
         if (empty($sentItems)) {
-            $this->statusNotice = 'No hay platillos nuevos por enviar a cocina.';
-
             return;
         }
 
@@ -658,13 +700,177 @@ class PosTerminal extends Component
         $this->order->refresh();
         $this->showKitchenModal = true;
 
+        $actorName = Auth::user()?->name ?? 'Usuario';
+        PosNotification::record(
+            'order_sent',
+            'Orden a Cocina',
+            "{$actorName} en {$this->order->table_name} mandó orden a cocina",
+            Auth::id()
+        );
+
         $this->dispatch('inventory-updated');
+        $this->dispatch('pos-sound', type: 'sent');
+    }
+
+    /**
+     * Confirma una orden que contiene únicamente productos directos (requires_kitchen = false),
+     * descuenta inventario, deja kitchen_status = 'none' (sin pasar por /cocina) y notifica a Caja.
+     */
+    public function confirmDirectOrder(InventoryDeductionService $deductionService): void
+    {
+        abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $hasPendingKitchenItems = $this->order->items()
+            ->where('status', 'pending')
+            ->where('inventory_deducted', false)
+            ->whereHas('product', fn ($q) => $q->where('requires_kitchen', true))
+            ->exists();
+
+        if ($hasPendingKitchenItems) {
+            return;
+        }
+
+        $hasPendingDirectItems = $this->order->items()
+            ->where('status', 'pending')
+            ->where('inventory_deducted', false)
+            ->whereHas('product', fn ($q) => $q->where('requires_kitchen', false))
+            ->exists();
+
+        if (! $hasPendingDirectItems) {
+            return;
+        }
+
+        $deductionService->sendPendingItemsToKitchen($this->order);
+
+        $this->order->refresh();
+
+        $actorName = Auth::user()?->name ?? 'Usuario';
+        PosNotification::record(
+            'order_modified',
+            'Pedido Directo',
+            "{$actorName} registró pedido directo en {$this->order->table_name} listo para caja",
+            Auth::id()
+        );
+
+        $this->statusNotice = 'Pedido directo confirmado y avisado a caja.';
+        $this->dispatch('inventory-updated');
+        $this->dispatch('pos-sound', type: 'sent');
+    }
+
+    /**
+     * Marca un ítem entregable (directo con kitchen_status = 'none' o de cocina con kitchen_status = 'ready')
+     * como 'delivered'. Permitido para admin, cajero y mesero en órdenes abiertas o pagadas sin liberar.
+     */
+    public function markItemDelivered(int $orderItemId): void
+    {
+        abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+
+        $isEligibleOrder = $this->order->status === 'open'
+            || ($this->order->status === 'paid' && $this->order->table_released_at === null);
+
+        if (! $isEligibleOrder) {
+            return;
+        }
+
+        $item = $this->order->items()
+            ->with('product')
+            ->whereKey($orderItemId)
+            ->whereIn('status', ['pending', 'sent'])
+            ->first();
+
+        if (! $item) {
+            return;
+        }
+
+        $isDirect = ! (bool) ($item->product?->requires_kitchen ?? true);
+        $canDeliver = ($isDirect && $item->kitchen_status === 'none')
+            || (! $isDirect && $item->status === 'sent' && $item->kitchen_status === 'ready');
+
+        if (! $canDeliver) {
+            return;
+        }
+
+        $item->forceFill(['kitchen_status' => 'delivered'])->save();
+        $this->order->refresh();
+    }
+
+    /**
+     * Alterna el estado de entrega de un ítem entre 'delivered' y su estado entregable anterior ('none' o 'ready').
+     */
+    public function toggleItemDelivered(int $orderItemId): void
+    {
+        abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+
+        $isEligibleOrder = $this->order->status === 'open'
+            || ($this->order->status === 'paid' && $this->order->table_released_at === null);
+
+        if (! $isEligibleOrder) {
+            return;
+        }
+
+        $item = $this->order->items()
+            ->with('product')
+            ->whereKey($orderItemId)
+            ->whereIn('status', ['pending', 'sent'])
+            ->first();
+
+        if (! $item) {
+            return;
+        }
+
+        if ($item->kitchen_status === 'delivered') {
+            $isDirect = ! (bool) ($item->product?->requires_kitchen ?? true);
+            $item->forceFill(['kitchen_status' => $isDirect ? 'none' : 'ready'])->save();
+            $this->order->refresh();
+
+            return;
+        }
+
+        $this->markItemDelivered($orderItemId);
+    }
+
+    /**
+     * Marca todos los ítems pendientes de entrega de la orden actual como 'delivered'.
+     */
+    public function markAllDeliverableAsDelivered(): void
+    {
+        abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+
+        $isEligibleOrder = $this->order->status === 'open'
+            || ($this->order->status === 'paid' && $this->order->table_released_at === null);
+
+        if (! $isEligibleOrder) {
+            return;
+        }
+
+        $items = $this->order->items()
+            ->with('product')
+            ->whereIn('status', ['pending', 'sent'])
+            ->get();
+
+        foreach ($items as $item) {
+            $isDirect = ! (bool) ($item->product?->requires_kitchen ?? true);
+            $canDeliver = ($isDirect && $item->kitchen_status === 'none')
+                || (! $isDirect && $item->status === 'sent' && $item->kitchen_status === 'ready');
+
+            if ($canDeliver) {
+                $item->forceFill(['kitchen_status' => 'delivered'])->save();
+            }
+        }
+
+        $this->order->refresh();
     }
 
     public function reprintKitchenTicket(): void
     {
         $sentIds = $this->order->items()
             ->where('status', 'sent')
+            ->where('kitchen_status', '!=', 'none')
+            ->whereHas('product', fn ($q) => $q->where('requires_kitchen', true))
             ->pluck('id')
             ->all();
 
@@ -687,7 +893,9 @@ class PosTerminal extends Component
     public function openCheckoutModal(CashShiftService $cashShiftService): void
     {
         if (! Auth::user()?->canCharge()) {
-            $this->statusNotice = 'Solo el Cajero Admin puede cobrar una mesa.';
+            $this->statusNotice = $this->order->isTakeaway()
+                ? 'Solo el Cajero Admin puede cobrar un pedido Para Llevar.'
+                : 'Solo el Cajero Admin puede cobrar una mesa.';
 
             return;
         }
@@ -753,9 +961,15 @@ class PosTerminal extends Component
     public function confirmPayment(InventoryDeductionService $deductionService, CashShiftService $cashShiftService): void
     {
         if (! Auth::user()?->canCharge()) {
-            $this->statusNotice = 'Solo el Cajero Admin puede cobrar una mesa.';
+            $this->statusNotice = $this->order->isTakeaway()
+                ? 'Solo el Cajero Admin puede cobrar un pedido Para Llevar.'
+                : 'Solo el Cajero Admin puede cobrar una mesa.';
 
             return;
+        }
+
+        if ($this->order->isTakeaway() || $this->order->isSplitSubAccount()) {
+            $this->keepTableOccupied = false;
         }
 
         if ($this->order->status !== 'open') {
@@ -901,6 +1115,23 @@ class PosTerminal extends Component
         $this->showCheckoutModal = false;
         $this->showReceiptModal = true;
 
+        $actorName = Auth::user()?->name ?? 'Caja';
+        if ($this->order->isTakeaway()) {
+            PosNotification::record(
+                'order_paid',
+                'Para Llevar Cobrado',
+                "{$actorName} cobró pedido Para Llevar (#{$this->order->id}) — Ya puede entregar",
+                Auth::id()
+            );
+        } else {
+            PosNotification::record(
+                'order_paid',
+                'Mesa Cobrada',
+                "{$actorName} cobró {$this->order->table_name}",
+                Auth::id()
+            );
+        }
+
         $this->dispatch('inventory-updated');
     }
 
@@ -958,6 +1189,8 @@ class PosTerminal extends Component
 
     public function transferTable(int $newTableNumber): void
     {
+        abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+
         if ($this->order->status !== 'open' || $this->order->isTakeaway() || $this->order->isSplitSubAccount()) {
             return;
         }
@@ -969,8 +1202,9 @@ class PosTerminal extends Component
             return;
         }
 
+        $previousTableName = $this->order->table_name;
         $targetTableName = "Mesa {$newTableNumber}";
-        if ($targetTableName === $this->order->table_name) {
+        if ($targetTableName === $previousTableName) {
             $this->closeTransferModal();
 
             return;
@@ -1018,6 +1252,14 @@ class PosTerminal extends Component
         $this->showTransferModal = false;
         $this->transferError = null;
         $this->statusNotice = "Pedido movido a {$targetTableName}.";
+
+        $actorName = Auth::user()?->name ?? 'Usuario';
+        PosNotification::record(
+            'order_modified',
+            'Pedido Modificado',
+            "{$actorName} modificó el pedido de {$previousTableName} → {$targetTableName}",
+            Auth::id()
+        );
     }
 
     public function openSplitModal(): void
@@ -1079,6 +1321,8 @@ class PosTerminal extends Component
 
     public function splitOrder()
     {
+        abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+
         if ($this->order->status !== 'open') {
             return null;
         }
@@ -1202,6 +1446,15 @@ class PosTerminal extends Component
             return $createdOrder;
         });
 
+        $baseName = $this->order->baseTableName();
+        $actorName = Auth::user()?->name ?? 'Usuario';
+        PosNotification::record(
+            'order_modified',
+            'Pedido Modificado',
+            "{$actorName} modificó el pedido de {$baseName} (cuenta dividida)",
+            Auth::id()
+        );
+
         $this->closeSplitModal();
         session()->flash('pos_notice', 'Cuenta dividida lista para cobrar.');
 
@@ -1279,8 +1532,38 @@ class PosTerminal extends Component
             ->whereIn('status', ['cancelled_restocked', 'cancelled_wasted'])
             ->values();
 
-        $pendingCount = $activeItems->where('status', 'pending')->count();
-        $sentCount = $activeItems->where('status', 'sent')->count();
+        $pendingItems = $activeItems->where('status', 'pending');
+        $sentItemsCollection = $activeItems->where('status', 'sent');
+
+        $pendingCount = $pendingItems->count();
+        $pendingKitchenCount = $pendingItems
+            ->filter(fn (OrderItem $item): bool => (bool) ($item->product?->requires_kitchen ?? true))
+            ->count();
+        $pendingDirectCount = $pendingItems
+            ->filter(fn (OrderItem $item): bool => ! (bool) ($item->product?->requires_kitchen ?? true))
+            ->count();
+
+        $sentCount = $sentItemsCollection->count();
+        $sentKitchenCount = $sentItemsCollection
+            ->filter(fn (OrderItem $item): bool => (bool) ($item->product?->requires_kitchen ?? true) && $item->kitchen_status !== 'none')
+            ->count();
+        $sentDirectCount = $sentItemsCollection
+            ->filter(fn (OrderItem $item): bool => ! (bool) ($item->product?->requires_kitchen ?? true) || $item->kitchen_status === 'none')
+            ->count();
+
+        $canManageDelivery = $order->status === 'open'
+            || ($order->status === 'paid' && $order->table_released_at === null);
+
+        $deliverableItemsCount = $canManageDelivery
+            ? $activeItems->filter(function (OrderItem $item): bool {
+                $isDirect = ! (bool) ($item->product?->requires_kitchen ?? true);
+
+                return ($isDirect && $item->kitchen_status === 'none')
+                    || (! $isDirect && $item->status === 'sent' && $item->kitchen_status === 'ready');
+            })->count()
+            : 0;
+
+        $isTakeaway = $order->isTakeaway();
         $productQuantitiesInOrder = $activeItems
             ->groupBy('product_id')
             ->map(fn ($items): int => (int) $items->sum('quantity'))
@@ -1354,7 +1637,14 @@ class PosTerminal extends Component
             'activeItems' => $activeItems,
             'cancelledItems' => $cancelledItems,
             'pendingCount' => $pendingCount,
+            'pendingKitchenCount' => $pendingKitchenCount,
+            'pendingDirectCount' => $pendingDirectCount,
             'sentCount' => $sentCount,
+            'sentKitchenCount' => $sentKitchenCount,
+            'sentDirectCount' => $sentDirectCount,
+            'canManageDelivery' => $canManageDelivery,
+            'deliverableItemsCount' => $deliverableItemsCount,
+            'isTakeaway' => $isTakeaway,
             'hasOpenModal' => $hasOpenModal,
             'cancelItem' => $cancelItem,
             'modalProduct' => $modalProduct,

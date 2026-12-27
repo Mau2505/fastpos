@@ -2,50 +2,15 @@
     $kdsBusiness = \App\Models\BusinessSetting::current();
     $kdsLogoUrl = $kdsBusiness->logoUrl();
 @endphp
-<div wire:poll.4s
+<div wire:poll.4s.visible
      class="space-y-6"
      x-data="{
-        soundOn: localStorage.getItem('kds_sound') === 'on',
-        audioCtx: null,
-        ensureCtx() {
-            if (!this.audioCtx) {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (Ctx) this.audioCtx = new Ctx();
-            }
-            if (this.audioCtx && this.audioCtx.state === 'suspended') {
-                this.audioCtx.resume();
-            }
-        },
-        playChime(force = false) {
-            if (!this.soundOn && !force) return;
-            this.ensureCtx();
-            if (!this.audioCtx) return;
-            const now = this.audioCtx.currentTime;
-            const playTone = (freq, start, duration) => {
-                const osc = this.audioCtx.createOscillator();
-                const gain = this.audioCtx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(freq, start);
-                gain.gain.setValueAtTime(0.001, start);
-                gain.gain.exponentialRampToValueAtTime(0.22, start + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-                osc.connect(gain);
-                gain.connect(this.audioCtx.destination);
-                osc.start(start);
-                osc.stop(start + duration);
-            };
-            playTone(880, now, 0.16);
-            playTone(1174.66, now + 0.14, 0.24);
-        },
+        soundOn: (typeof window.PosSounds !== 'undefined') ? window.PosSounds.isEnabled() : (localStorage.getItem('fastpos_sound_enabled') !== 'false'),
         toggleSound() {
-            this.soundOn = !this.soundOn;
-            localStorage.setItem('kds_sound', this.soundOn ? 'on' : 'off');
-            if (this.soundOn) {
-                this.playChime(true);
-            }
+            this.soundOn = window.PosSounds ? window.PosSounds.toggle('newOrder') : !this.soundOn;
         }
      }"
-     @kds-new-order.window="playChime()">
+     @pos-sound-state-changed.window="soundOn = $event.detail.enabled">
 
     {{-- ENCABEZADO HERO DEL KDS (Identidad unificada con Carta Digital y Salón) --}}
     <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">

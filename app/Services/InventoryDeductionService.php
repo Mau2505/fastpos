@@ -119,6 +119,7 @@ class InventoryDeductionService
                 ->firstOrFail();
 
             $pendingItems = $lockedOrder->items()
+                ->with('product')
                 ->where('status', 'pending')
                 ->where('inventory_deducted', false)
                 ->lockForUpdate()
@@ -132,6 +133,9 @@ class InventoryDeductionService
             $sentItems = [];
 
             foreach ($pendingItems as $item) {
+                $requiresKitchen = (bool) ($item->product?->requires_kitchen ?? true);
+                $movementPrefix = $requiresKitchen ? 'Comanda Cocina' : 'Entrega Directa';
+
                 $consumption = $this->calculateItemConsumption($item);
                 $totalIngredientCost = 0.0;
 
@@ -158,22 +162,27 @@ class InventoryDeductionService
                         'stock_after' => $newStock,
                         'order_id' => $lockedOrder->id,
                         'order_item_id' => $item->id,
-                        'reason' => "Comanda Cocina - Orden #{$lockedOrder->id} ({$lockedOrder->table_name})",
+                        'reason' => "{$movementPrefix} - Orden #{$lockedOrder->id} ({$lockedOrder->table_name})",
                     ]);
                 }
 
                 $itemQty = max(1, (int) $item->quantity);
+                $nextKitchenStatus = $requiresKitchen
+                    ? 'queued'
+                    : ($item->kitchen_status === 'delivered' ? 'delivered' : 'none');
 
                 $item->forceFill([
                     'unit_cost_snapshot' => round($totalIngredientCost / $itemQty, 2),
                     'status' => 'sent',
-                    'sent_to_kitchen' => true,
-                    'kitchen_status' => 'queued',
-                    'sent_to_kitchen_at' => now(),
+                    'sent_to_kitchen' => $requiresKitchen,
+                    'kitchen_status' => $nextKitchenStatus,
+                    'sent_to_kitchen_at' => $requiresKitchen ? now() : null,
                     'inventory_deducted' => true,
                 ])->save();
 
-                $sentItems[] = $item;
+                if ($requiresKitchen) {
+                    $sentItems[] = $item;
+                }
             }
 
             return $sentItems;

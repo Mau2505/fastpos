@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\BusinessSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -87,10 +88,25 @@ class PinLogin extends Component
         $this->errorMessage = null;
     }
 
+    protected function throttleKey(int $userId): string
+    {
+        return 'pin-login:' . $userId . '|' . request()->ip();
+    }
+
     public function submitPin()
     {
         if (! $this->selectedUserId) {
             $this->errorMessage = 'Selecciona un usuario primero.';
+
+            return null;
+        }
+
+        $throttleKey = $this->throttleKey($this->selectedUserId);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->errorMessage = "Demasiados intentos fallidos. Espera {$seconds} segundos antes de volver a intentar.";
+            $this->pin = '';
 
             return null;
         }
@@ -107,6 +123,7 @@ class PinLogin extends Component
             ->first();
 
         if (! $user) {
+            RateLimiter::hit($throttleKey, 60);
             $this->errorMessage = 'Usuario inactivo o no disponible.';
             $this->pin = '';
             $this->selectedUserId = null;
@@ -115,12 +132,21 @@ class PinLogin extends Component
         }
 
         if (! $user->verifyPin($this->pin)) {
-            $this->errorMessage = 'PIN incorrecto. Inténtalo de nuevo.';
+            RateLimiter::hit($throttleKey, 60);
             $this->pin = '';
+
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                $seconds = RateLimiter::availableIn($throttleKey);
+                $this->errorMessage = "Demasiados intentos fallidos. Espera {$seconds} segundos antes de volver a intentar.";
+            } else {
+                $remaining = RateLimiter::retriesLeft($throttleKey, 5);
+                $this->errorMessage = "PIN incorrecto. Inténtalo de nuevo. Te quedan {$remaining} intento(s).";
+            }
 
             return null;
         }
 
+        RateLimiter::clear($throttleKey);
         Auth::login($user);
         if (request()->hasSession()) {
             request()->session()->regenerate();

@@ -1,4 +1,4 @@
-<div wire:poll.10s class="space-y-8">
+<div wire:poll.10s.visible class="space-y-8">
     {{-- Encabezado --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -291,51 +291,51 @@
 
     {{-- MODAL 1: + Entrada de Stock (Compra) --}}
     @if ($showPurchaseModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 backdrop-blur-xs p-4">
-            <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-stone-900 dark:bg-[#121417] text-white border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
                     <h2 class="text-lg font-bold">+ Entrada de Stock (Compra)</h2>
                     <button wire:click="closePurchaseModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
                 </div>
 
                 <form wire:submit="savePurchase" class="p-6 space-y-4">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Insumo</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Insumo</label>
                         <select wire:model.live="purchaseIngredientId"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm font-semibold bg-white">
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 text-sm font-semibold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
                             @foreach ($allIngredients as $ing)
-                                <option value="{{ $ing->id }}">
+                                <option value="{{ $ing->id }}" class="bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100">
                                     {{ $ing->name }} ({{ rtrim(rtrim(number_format((float) $ing->current_stock, 2, '.', ''), '0'), '.') }} {{ $ing->unit }})
                                 </option>
                             @endforeach
                         </select>
-                        @error('purchaseIngredientId') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                        @error('purchaseIngredientId') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Cantidad</label>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Cantidad</label>
                             <input type="number" step="0.01" min="0.01" wire:model="purchaseQuantity" placeholder="Ej: 20"
-                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm font-mono font-bold">
-                            @error('purchaseQuantity') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                            @error('purchaseQuantity') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Costo Unit. (opc.)</label>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Costo Unit. (opc.)</label>
                             <input type="number" step="0.01" min="0.01" wire:model="purchaseUnitCost" placeholder="COP"
-                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm font-mono font-bold">
-                            @error('purchaseUnitCost') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                            @error('purchaseUnitCost') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Motivo / Factura</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Motivo / Factura</label>
                         <input type="text" wire:model="purchaseReason" placeholder="Ej: Compra factura #1024"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm">
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
                     </div>
 
                     <div class="flex items-center justify-end gap-2.5 pt-2">
                         <button type="button" wire:click="closePurchaseModal"
-                                class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-sm cursor-pointer">
+                                class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 dark:bg-stone-800 dark:hover:bg-stone-700 dark:text-stone-200 font-semibold text-sm transition cursor-pointer">
                             Cancelar
                         </button>
                         <button type="submit"
@@ -350,44 +350,44 @@
 
     {{-- MODAL 2: - Merma Manual --}}
     @if ($showWasteModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 backdrop-blur-xs p-4">
-            <div class="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-rose-700 text-white flex items-center justify-between">
-                    <h2 class="text-lg font-bold">&minus; Registrar Merma Manual</h2>
-                    <button wire:click="closeWasteModal" class="text-rose-200 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-stone-900 dark:bg-[#121417] text-white border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-rose-400">&minus; Registrar Merma Manual</h2>
+                    <button wire:click="closeWasteModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
                 </div>
 
                 <form wire:submit="saveManualWaste" class="p-6 space-y-4">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Insumo</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Insumo</label>
                         <select wire:model="wasteIngredientId"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm font-semibold bg-white">
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 text-sm font-semibold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
                             @foreach ($allIngredients as $ing)
-                                <option value="{{ $ing->id }}">
+                                <option value="{{ $ing->id }}" class="bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100">
                                     {{ $ing->name }} ({{ rtrim(rtrim(number_format((float) $ing->current_stock, 2, '.', ''), '0'), '.') }} {{ $ing->unit }})
                                 </option>
                             @endforeach
                         </select>
-                        @error('wasteIngredientId') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                        @error('wasteIngredientId') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Cantidad perdida</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Cantidad perdida</label>
                         <input type="number" step="0.01" min="0.01" wire:model="wasteQuantity" placeholder="Ej: 100"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm font-mono font-bold">
-                        @error('wasteQuantity') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                        @error('wasteQuantity') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">Motivo (obligatorio)</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Motivo (obligatorio)</label>
                         <input type="text" wire:model="wasteReason" placeholder="Ej: Producto vencido, caída en cocina..."
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm">
-                        @error('wasteReason') <p class="text-xs text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                        @error('wasteReason') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div class="flex items-center justify-end gap-2.5 pt-2">
                         <button type="button" wire:click="closeWasteModal"
-                                class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-sm cursor-pointer">
+                                class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 dark:bg-stone-800 dark:hover:bg-stone-700 dark:text-stone-200 font-semibold text-sm transition cursor-pointer">
                             Cancelar
                         </button>
                         <button type="submit"

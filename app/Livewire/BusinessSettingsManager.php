@@ -48,9 +48,7 @@ class BusinessSettingsManager extends Component
 
     public function save(): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $validated = $this->validate([
             'business_name' => ['required', 'string', 'min:2', 'max:100'],
@@ -91,9 +89,7 @@ class BusinessSettingsManager extends Component
 
     public function removeLogo(): void
     {
-        if (! Auth::user()?->isAdmin()) {
-            return;
-        }
+        abort_unless(Auth::user()?->isAdmin(), 403);
 
         $settings = BusinessSetting::first();
         if ($settings && $settings->logo_path) {
