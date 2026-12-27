@@ -2,29 +2,57 @@
     $logoUrl = $settings->logoUrl();
 @endphp
 <div class="space-y-8">
-    {{-- Encabezado --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">Caja, Turnos y Arqueo Ciego</h1>
-            <p class="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
-                Control de base inicial, salidas menores y cuadre exacto por turno.
-            </p>
-        </div>
+    {{-- ENCABEZADO HERO DE CAJA (Identidad unificada con Carta Digital y Salón) --}}
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
+        <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-orange-600/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
 
-        <div class="flex items-center gap-2">
-            @if ($openShift)
-                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Turno #{{ $openShift->id }} Abierto
-                </span>
-            @else
-                <span class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold">
-                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                    Caja Cerrada
-                </span>
-            @endif
+        <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <div class="flex items-start sm:items-center gap-4">
+                @if ($logoUrl)
+                    <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}"
+                         class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-white/10 shadow-lg shrink-0 bg-white/5">
+                @else
+                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-orange-600/30 shrink-0">
+                        {{ mb_strtoupper(mb_substr($settings->business_name, 0, 2)) }}
+                    </div>
+                @endif
+
+                <div class="space-y-1.5">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
+                        <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
+                        Control de Caja
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                        Turnos y Arqueo
+                    </h1>
+                    <p class="text-xs sm:text-sm text-stone-400 max-w-md">
+                        Apertura de turno, salidas menores y cierre ciego de efectivo.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-col items-start md:items-end gap-2 shrink-0">
+                @if ($openShift)
+                    <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs sm:text-sm font-bold shadow-sm">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        Turno Abierto
+                    </span>
+                    <div class="text-xs font-mono text-stone-400 md:text-right">
+                        Turno #{{ $openShift->id }} &middot; {{ $openShift->openedBy?->name ?? 'Usuario' }} &middot; {{ $openShift->opened_at->format('h:i A') }}
+                    </div>
+                @else
+                    <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs sm:text-sm font-bold shadow-sm">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        Caja Cerrada
+                    </span>
+                    <div class="text-xs font-mono text-stone-400 md:text-right">
+                        Abre un turno para habilitar cobros
+                    </div>
+                @endif
+            </div>
         </div>
-    </div>
+    </section>
 
     @if ($feedbackMessage)
         <div class="px-4 py-3 rounded-2xl text-sm font-semibold flex items-center justify-between gap-3 {{ $feedbackTone === 'warning' ? 'bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200' : 'bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200' }}">

@@ -168,6 +168,8 @@ class InventoryDeductionService
                     'unit_cost_snapshot' => round($totalIngredientCost / $itemQty, 2),
                     'status' => 'sent',
                     'sent_to_kitchen' => true,
+                    'kitchen_status' => 'queued',
+                    'sent_to_kitchen_at' => now(),
                     'inventory_deducted' => true,
                 ])->save();
 

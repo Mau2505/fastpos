@@ -18,6 +18,9 @@ class OrderItem extends Model
         'notes',
         'sent_to_kitchen',
         'status',
+        'kitchen_status',
+        'sent_to_kitchen_at',
+        'kitchen_ready_at',
         'inventory_deducted',
         'unit_cost_snapshot',
         'cancellation_reason',
@@ -29,6 +32,8 @@ class OrderItem extends Model
         'modifiers_price' => 'decimal:2',
         'line_total' => 'decimal:2',
         'sent_to_kitchen' => 'boolean',
+        'sent_to_kitchen_at' => 'datetime',
+        'kitchen_ready_at' => 'datetime',
         'inventory_deducted' => 'boolean',
         'unit_cost_snapshot' => 'decimal:2',
     ];

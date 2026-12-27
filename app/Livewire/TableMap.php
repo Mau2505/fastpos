@@ -213,6 +213,7 @@ class TableMap extends Component
         /** @var User|null $currentUser */
         $currentUser = Auth::user();
         $isAdmin = $currentUser?->isAdmin() ?? false;
+        $canCharge = $currentUser?->canCharge() ?? false;
 
         // Mostrar como ocupadas únicamente órdenes abiertas con ítems activos o editándose activamente dentro del TTL
         $openOrders = Order::query()
@@ -225,6 +226,10 @@ class TableMap extends Component
             ->withSum([
                 'items as active_items_qty' => fn ($q) => $q->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted']),
             ], 'quantity')
+            ->withCount([
+                'items as pending_items_count' => fn ($q) => $q->where('status', 'pending'),
+                'items as sent_items_count' => fn ($q) => $q->where('status', 'sent'),
+            ])
             ->get();
 
         $openOrdersByTable = $openOrders->keyBy('table_name');
@@ -234,6 +239,8 @@ class TableMap extends Component
             /** @var Order|null $order */
             $order = $openOrdersByTable->get($name);
             $isLocked = $order ? $order->isLockedFor($currentUserId) : false;
+            $pendingCount = (int) ($order?->pending_items_count ?? 0);
+            $sentCount = (int) ($order?->sent_items_count ?? 0);
 
             return [
                 'number' => $number,
@@ -242,6 +249,10 @@ class TableMap extends Component
                 'order' => $order,
                 'is_locked' => $isLocked,
                 'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
+                'minutes_open' => $order ? max(0, (int) $order->created_at->diffInMinutes(now())) : 0,
+                'pending_count' => $pendingCount,
+                'sent_count' => $sentCount,
+                'item_status' => $pendingCount > 0 ? 'pending' : ($sentCount > 0 ? 'kitchen' : 'empty'),
                 'time_ago' => $order ? $order->created_at->locale('es')->diffForHumans() : null,
             ];
         });
@@ -250,21 +261,33 @@ class TableMap extends Component
             ->filter(fn (Order $order) => str_starts_with($order->table_name, 'Para Llevar'))
             ->map(function (Order $order) use ($currentUserId) {
                 $isLocked = $order->isLockedFor($currentUserId);
+                $pendingCount = (int) ($order->pending_items_count ?? 0);
+                $sentCount = (int) ($order->sent_items_count ?? 0);
 
                 return [
                     'order' => $order,
                     'is_locked' => $isLocked,
                     'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
+                    'minutes_open' => max(0, (int) $order->created_at->diffInMinutes(now())),
+                    'pending_count' => $pendingCount,
+                    'sent_count' => $sentCount,
+                    'item_status' => $pendingCount > 0 ? 'pending' : ($sentCount > 0 ? 'kitchen' : 'empty'),
                 ];
             })
             ->values();
+
+        $occupiedCount = $tables->where('occupied', true)->count();
 
         return view('livewire.table-map', [
             'settings' => $settings,
             'tables' => $tables,
             'takeawayOrders' => $takeawayOrders,
-            'occupiedCount' => $tables->where('occupied', true)->count(),
+            'occupiedCount' => $occupiedCount,
+            'freeCount' => max(0, (int) $settings->total_tables - $occupiedCount),
+            'activeSalonTotal' => (float) $openOrders->sum('total'),
+            'activeOrdersCount' => $openOrders->count(),
             'isAdmin' => $isAdmin,
+            'canCharge' => $canCharge,
         ]);
     }
 }

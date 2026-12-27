@@ -28,9 +28,14 @@ class MenuCatalog extends Component
 
         $categories = Category::query()
             ->where('is_active', true)
+            ->withCount(['products as active_products_count' => fn ($q) => $q->where('is_active', true)])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
+
+        $totalProductsCount = Product::query()
+            ->where('is_active', true)
+            ->count();
 
         $productsQuery = Product::query()
             ->where('is_active', true)
@@ -50,10 +55,24 @@ class MenuCatalog extends Component
             });
         }
 
+        $products = $productsQuery->get();
+
+        $groupedProducts = $categories
+            ->map(function (Category $category) use ($products): array {
+                return [
+                    'category' => $category,
+                    'items' => $products->where('category_id', $category->id)->values(),
+                ];
+            })
+            ->filter(fn (array $group): bool => $group['items']->isNotEmpty())
+            ->values();
+
         return view('livewire.menu-catalog', [
             'settings' => $settings,
             'categories' => $categories,
-            'products' => $productsQuery->get(),
+            'totalProductsCount' => $totalProductsCount,
+            'products' => $products,
+            'groupedProducts' => $groupedProducts,
         ]);
     }
 }

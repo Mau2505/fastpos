@@ -831,12 +831,17 @@ class PosTerminal extends Component
 
         $categories = Category::query()
             ->where('is_active', true)
+            ->withCount(['products as active_products_count' => fn ($q) => $q->where('is_active', true)])
             ->orderBy('sort_order')
             ->get();
 
+        $totalProductsCount = Product::query()
+            ->where('is_active', true)
+            ->count();
+
         $productsQuery = Product::query()
             ->where('is_active', true)
-            ->with(['recipes.ingredient'])
+            ->with(['category', 'recipes.ingredient'])
             ->orderBy('name');
 
         if ($this->selectedCategoryId) {
@@ -869,6 +874,10 @@ class PosTerminal extends Component
 
         $pendingCount = $activeItems->where('status', 'pending')->count();
         $sentCount = $activeItems->where('status', 'sent')->count();
+        $productQuantitiesInOrder = $activeItems
+            ->groupBy('product_id')
+            ->map(fn ($items): int => (int) $items->sum('quantity'))
+            ->all();
 
         $hasOpenModal = $this->showModifierModal
             || $this->showCancelModal
@@ -913,7 +922,9 @@ class PosTerminal extends Component
             'canCharge' => Auth::user()?->canCharge() ?? false,
             'hasOpenShift' => app(CashShiftService::class)->getCurrentOpenShift() !== null,
             'categories' => $categories,
+            'totalProductsCount' => $totalProductsCount,
             'products' => $products,
+            'productQuantitiesInOrder' => $productQuantitiesInOrder,
             'order' => $order,
             'activeItems' => $activeItems,
             'cancelledItems' => $cancelledItems,

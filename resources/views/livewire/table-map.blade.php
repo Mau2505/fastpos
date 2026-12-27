@@ -1,169 +1,316 @@
-<div wire:poll.5s class="space-y-6">
+@php
+    $logoUrl = $settings->logoUrl();
+@endphp
+<div wire:poll.5s x-data="{ filter: 'all' }" class="space-y-6">
     @if ($alertMessage)
-        <div class="px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+        <div class="px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-700/60 text-amber-950 dark:text-amber-200 text-sm font-semibold flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0 animate-pulse"></span>
                 <span>{{ $alertMessage }}</span>
             </div>
             <button wire:click="$set('alertMessage', null)" class="text-amber-700 dark:text-amber-300 hover:text-amber-950 font-bold cursor-pointer">&times;</button>
         </div>
     @endif
 
-    {{-- Barra superior de estado del salón --}}
-    <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-4">
-            <div>
-                <h1 class="text-xl sm:text-2xl font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">Mapa de Mesas</h1>
-                <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Toca una mesa libre para confirmar apertura (o doble clic directo en PC).</p>
+    {{-- ENCABEZADO HERO DEL SALÓN (Identidad unificada con Carta Digital) --}}
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
+        <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-orange-600/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
+
+        <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <div class="flex items-start sm:items-center gap-4">
+                @if ($logoUrl)
+                    <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}"
+                         class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-white/10 shadow-lg shrink-0 bg-white/5">
+                @else
+                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-orange-600/30 shrink-0">
+                        {{ mb_strtoupper(mb_substr($settings->business_name, 0, 2)) }}
+                    </div>
+                @endif
+
+                <div class="space-y-1.5">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
+                        <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
+                        Salón Principal
+                    </span>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                        {{ $settings->business_name }}
+                    </h1>
+                    <p class="text-xs sm:text-sm text-stone-400 max-w-md">
+                        Control de mesas, pedidos en vivo y servicio al instante.
+                    </p>
+                </div>
             </div>
 
-            <div class="flex items-center gap-2 sm:pl-4 sm:border-l sm:border-stone-200 dark:sm:border-stone-800">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span class="font-mono tabular-nums">{{ $settings->total_tables - $occupiedCount }}</span> libres
+            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2.5 shrink-0">
+                <span class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-stone-300 text-[11px] font-mono">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>En vivo &middot; {{ now()->locale('es')->translatedFormat('d M Y · h:i A') }}</span>
                 </span>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-bold">
-                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    <span class="font-mono tabular-nums">{{ $occupiedCount }}</span> ocupadas
-                </span>
+
+                <button type="button"
+                        wire:click="openTakeawayModal"
+                        class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/25 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Pedido Para Llevar</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    {{-- MINI-KPIs EN VIVO (3 tarjetas compactas) --}}
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+        {{-- KPI 1: Mesas Libres --}}
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
+            <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Mesas Libres</div>
+                <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">
+                    {{ $freeCount }}
+                </div>
+                <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">de {{ $settings->total_tables }} disponibles</div>
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
             </div>
         </div>
 
-        <button wire:click="openTakeawayModal"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition-all cursor-pointer">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-            </svg>
-            <span>Nuevo Pedido Para Llevar</span>
-        </button>
+        {{-- KPI 2: Mesas Ocupadas --}}
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
+            <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Mesas Ocupadas</div>
+                <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-orange-600 dark:text-orange-400 leading-none">
+                    {{ $occupiedCount }}
+                </div>
+                <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">en servicio ahora</div>
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+
+        {{-- KPI 3: Consumo Activo (Admin/Cajero) o Pedidos Activos (Mesero) --}}
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
+            @if ($canCharge)
+                <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Consumo Activo</div>
+                    <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-stone-900 dark:text-white leading-none">
+                        {{ $settings->formatMoney($activeSalonTotal) }}
+                    </div>
+                    <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 font-mono">{{ $activeOrdersCount }} orden(es) abierta(s)</div>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+            @else
+                <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Pedidos Activos</div>
+                    <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-stone-900 dark:text-white leading-none">
+                        {{ $activeOrdersCount }}
+                    </div>
+                    <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">mesas y mostrador</div>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                </div>
+            @endif
+        </div>
     </div>
 
-    {{-- Cuadrícula visual de mesas --}}
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    {{-- FILTROS RÁPIDOS TIPO PILLS (Instantáneos con Alpine.js) --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-1.5 p-1 rounded-full bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-xs">
+            <button type="button"
+                    @click="filter = 'all'"
+                    :class="filter === 'all' ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5'"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer">
+                <span>Todas</span>
+                <span class="font-mono text-[10px] opacity-80">{{ $settings->total_tables }}</span>
+            </button>
+
+            <button type="button"
+                    @click="filter = 'occupied'"
+                    :class="filter === 'occupied' ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5'"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer">
+                <span>Ocupadas</span>
+                <span class="font-mono text-[10px] opacity-80">{{ $occupiedCount }}</span>
+            </button>
+
+            <button type="button"
+                    @click="filter = 'free'"
+                    :class="filter === 'free' ? 'bg-emerald-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5'"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer">
+                <span>Libres</span>
+                <span class="font-mono text-[10px] opacity-80">{{ $freeCount }}</span>
+            </button>
+        </div>
+
+        <p class="hidden sm:block text-xs text-stone-400 dark:text-stone-500">
+            1 toque confirma apertura &middot; doble clic abre directo en escritorio
+        </p>
+    </div>
+
+    {{-- CUADRÍCULA RESPONSIVE DE MESAS --}}
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         @foreach ($tables as $table)
             @if ($table['occupied'] && $table['is_locked'])
-                {{-- Mesa Bloqueada --}}
-                <div class="p-5 rounded-2xl bg-white dark:bg-[#181B20] border-2 border-rose-200 dark:border-rose-900/70 shadow-sm flex flex-col justify-between min-h-[168px]">
+                {{-- Mesa Ocupada & Bloqueada por otro usuario --}}
+                <div wire:key="table-card-{{ $table['number'] }}"
+                     x-show="filter === 'all' || filter === 'occupied'"
+                     class="rounded-2xl border-2 border-rose-500/60 bg-gradient-to-b from-rose-500/10 to-white dark:from-rose-500/15 dark:to-[#181B20] shadow-lg shadow-rose-500/10 p-4 flex flex-col justify-between min-h-[170px] transition-all duration-150">
                     <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Mesa</div>
-                            <div class="text-3xl font-extrabold font-mono tabular-nums text-stone-700 dark:text-stone-300 leading-none mt-0.5">
-                                {{ str_pad((string) $table['number'], 2, '0', STR_PAD_LEFT) }}
-                            </div>
-                            <span class="sr-only">{{ $table['name'] }}</span>
+                        <div class="text-lg font-extrabold text-stone-900 dark:text-white tracking-tight leading-none">
+                            {{ $table['name'] }}
                         </div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                            <span class="w-2 h-2 rounded-full bg-rose-600"></span>
-                            Bloqueada
+                        <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-[10px] font-mono font-bold tabular-nums">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            {{ $table['minutes_open'] }} min
                         </span>
                     </div>
 
-                    <div class="my-3 space-y-1.5">
-                        <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold">
-                            <span>&#128274;</span>
-                            <span>Editando: {{ $table['locked_by_name'] }}</span>
-                        </div>
-                        <div class="text-xl font-bold font-mono tabular-nums text-stone-800 dark:text-stone-200">
+                    <div class="my-2.5 space-y-1.5">
+                        <div class="text-xl font-mono font-bold tabular-nums text-stone-900 dark:text-white">
                             {{ $settings->formatMoney($table['order']->total) }}
+                        </div>
+                        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-bold">
+                            <span>&#128274;</span>
+                            <span class="truncate">Editando: {{ $table['locked_by_name'] }}</span>
                         </div>
                     </div>
 
-                    <div class="pt-2.5 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-xs">
-                        <span class="text-stone-400">{{ $table['time_ago'] }}</span>
+                    <div class="pt-2 border-t border-rose-500/15 flex items-center justify-between gap-1.5">
+                        <span class="text-[11px] font-medium text-stone-500 dark:text-stone-400">
+                            {{ (int) ($table['order']->active_items_qty ?? 0) }} ítems
+                        </span>
                         @if ($isAdmin)
-                            <button wire:click="forceUnlock({{ $table['order']->id }})"
-                                    class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-[11px] transition cursor-pointer">
+                            <button type="button"
+                                    wire:click="forceUnlock({{ $table['order']->id }})"
+                                    class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-[10px] transition cursor-pointer">
                                 Forzar desbloqueo
                             </button>
                         @endif
                     </div>
                 </div>
             @elseif ($table['occupied'])
-                {{-- Mesa Ocupada Disponible --}}
-                <button wire:click="openTable({{ $table['number'] }})"
-                        class="group text-left p-5 rounded-2xl bg-white dark:bg-[#181B20] border-2 border-amber-400/90 dark:border-amber-500/70 hover:border-orange-500 shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[168px]">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700/80 dark:text-amber-400">Mesa</div>
-                            <div class="text-3xl font-extrabold font-mono tabular-nums text-stone-900 dark:text-stone-100 leading-none mt-0.5">
-                                {{ str_pad((string) $table['number'], 2, '0', STR_PAD_LEFT) }}
-                            </div>
-                            <span class="sr-only">{{ $table['name'] }}</span>
+                {{-- Mesa Ocupada Disponible (Brillo cálido Brasa & Carbón) --}}
+                <button type="button"
+                        wire:key="table-card-{{ $table['number'] }}"
+                        x-show="filter === 'all' || filter === 'occupied'"
+                        wire:click="openTable({{ $table['number'] }})"
+                        class="group text-left rounded-2xl border-2 border-orange-500/60 bg-gradient-to-b from-orange-500/10 to-white dark:from-orange-500/15 dark:to-[#181B20] shadow-lg shadow-orange-500/10 hover:-translate-y-1 active:scale-[0.98] transition-all duration-150 p-4 flex flex-col justify-between min-h-[170px] cursor-pointer">
+                    <div class="flex items-start justify-between gap-2 w-full">
+                        <div class="text-lg font-extrabold text-stone-900 dark:text-white tracking-tight leading-none group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
+                            {{ $table['name'] }}
                         </div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                            En espera
+                        <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-700 dark:text-orange-300 text-[10px] font-mono font-bold tabular-nums">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            {{ $table['minutes_open'] }} min
                         </span>
                     </div>
 
                     <div class="my-3">
-                        <div class="text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100 tracking-tight">
+                        <div class="text-xl font-mono font-bold tabular-nums text-stone-900 dark:text-white tracking-tight">
                             {{ $settings->formatMoney($table['order']->total) }}
-                        </div>
-                        <div class="text-xs font-medium text-stone-500 dark:text-stone-400 mt-0.5">
-                            {{ (int) ($table['order']->active_items_qty ?? 0) }} platillo(s) en cuenta
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between text-xs font-semibold pt-2.5 border-t border-stone-100 dark:border-stone-800">
-                        <span class="text-stone-500 dark:text-stone-400 font-medium">{{ $table['time_ago'] }}</span>
-                        <span class="group-hover:translate-x-0.5 transition text-orange-600 dark:text-orange-400">Abrir &rarr;</span>
+                    <div class="pt-2 border-t border-orange-500/15 flex items-center justify-between gap-1.5 w-full">
+                        <span class="text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                            {{ (int) ($table['order']->active_items_qty ?? 0) }} {{ (int) ($table['order']->active_items_qty ?? 0) === 1 ? 'ítem' : 'ítems' }}
+                        </span>
+
+                        @if ($table['item_status'] === 'pending')
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                Por enviar
+                            </span>
+                        @elseif ($table['item_status'] === 'kitchen')
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                En cocina
+                            </span>
+                        @else
+                            <span class="text-[10px] font-semibold text-stone-400">Abierta</span>
+                        @endif
                     </div>
                 </button>
             @else
-                {{-- Mesa Libre (1 toque pide confirmación, doble clic abre directo en desktop) --}}
-                <button wire:click="promptOpenTable({{ $table['number'] }})"
+                {{-- Mesa Libre (1 toque pide confirmación; doble clic abre directo en desktop) --}}
+                <button type="button"
+                        wire:key="table-card-{{ $table['number'] }}"
+                        x-show="filter === 'all' || filter === 'free'"
+                        wire:click="promptOpenTable({{ $table['number'] }})"
                         wire:dblclick="openTable({{ $table['number'] }})"
-                        class="group text-left p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 hover:border-emerald-400 dark:hover:border-emerald-500/70 shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[168px]">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Mesa</div>
-                            <div class="text-3xl font-extrabold font-mono tabular-nums text-stone-900 dark:text-stone-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition leading-none mt-0.5">
-                                {{ str_pad((string) $table['number'], 2, '0', STR_PAD_LEFT) }}
-                            </div>
-                            <span class="sr-only">{{ $table['name'] }}</span>
+                        class="group text-left rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-[#181B20] hover:border-emerald-500/50 hover:-translate-y-1 hover:shadow-lg hover:shadow-emerald-500/5 active:scale-[0.98] transition-all duration-150 p-4 flex flex-col justify-between min-h-[170px] cursor-pointer">
+                    <div class="flex items-start justify-between gap-2 w-full">
+                        <div class="w-9 h-9 rounded-xl bg-stone-100 dark:bg-[#121418] group-hover:bg-emerald-500/10 text-stone-400 group-hover:text-emerald-500 flex items-center justify-center transition">
+                            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M5 10v8m14-8v8M7 6h10a2 2 0 012 2v2H5V8a2 2 0 012-2z" />
+                            </svg>
                         </div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             Libre
                         </span>
                     </div>
 
-                    <div class="my-3 text-xs font-medium text-stone-400 dark:text-stone-500">
-                        Disponible para nuevo pedido
+                    <div class="my-2">
+                        <div class="text-2xl font-extrabold font-mono tabular-nums text-stone-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition leading-none">
+                            {{ str_pad((string) $table['number'], 2, '0', STR_PAD_LEFT) }}
+                        </div>
+                        <div class="text-xs font-semibold text-stone-500 dark:text-stone-400 mt-1">{{ $table['name'] }}</div>
                     </div>
 
-                    <div class="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400 pt-2.5 border-t border-stone-100 dark:border-stone-800">
+                    <div class="pt-2 border-t border-stone-100 dark:border-stone-800/80 flex items-center justify-between text-[11px] font-semibold text-stone-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 w-full transition">
                         <span>Toca para abrir</span>
-                        <span class="group-hover:translate-x-0.5 transition">+ Pedir</span>
+                        <span class="group-hover:translate-x-0.5 transition">+</span>
                     </div>
                 </button>
             @endif
         @endforeach
     </div>
 
-    {{-- Pedidos Para Llevar en Espera --}}
+    {{-- PEDIDOS PARA LLEVAR / MOSTRADOR EN ESPERA --}}
     @if ($takeawayOrders->isNotEmpty())
-        <div class="pt-4 border-t border-stone-200/80 dark:border-stone-800">
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-3">
-                Pedidos Para Llevar en Espera ({{ $takeawayOrders->count() }})
+        <div class="pt-5 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-2">
+                <span>Para Llevar / Mostrador en Espera</span>
+                <span class="px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400 font-mono text-[10px] font-bold">
+                    {{ $takeawayOrders->count() }}
+                </span>
             </h2>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 @foreach ($takeawayOrders as $tw)
                     @php $takeaway = $tw['order']; @endphp
                     @if ($tw['is_locked'])
-                        <div class="p-4 rounded-2xl bg-white dark:bg-[#181B20] border-2 border-rose-200 dark:border-rose-900/70 shadow-sm space-y-2">
+                        <div class="p-4 rounded-2xl border-2 border-rose-500/60 bg-gradient-to-b from-rose-500/10 to-white dark:from-rose-500/15 dark:to-[#181B20] shadow-lg shadow-rose-500/10 space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-stone-800 dark:text-stone-200 truncate">{{ $takeaway->table_name }}</span>
-                                <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">Bloqueada</span>
+                                <span class="font-bold text-stone-900 dark:text-white truncate">{{ $takeaway->table_name }}</span>
+                                <span class="shrink-0 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-mono font-bold">
+                                    {{ $tw['minutes_open'] }} min
+                                </span>
                             </div>
-                            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-bold">
                                 &#128274; Editando: {{ $tw['locked_by_name'] }}
                             </div>
-                            <div class="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800">
-                                <span class="font-bold font-mono tabular-nums text-stone-800 dark:text-stone-200">{{ $settings->formatMoney($takeaway->total) }}</span>
+                            <div class="flex items-center justify-between pt-2 border-t border-rose-500/15">
+                                <span class="font-bold font-mono tabular-nums text-stone-900 dark:text-white">{{ $settings->formatMoney($takeaway->total) }}</span>
                                 @if ($isAdmin)
-                                    <button wire:click="forceUnlock({{ $takeaway->id }})"
+                                    <button type="button" wire:click="forceUnlock({{ $takeaway->id }})"
                                             class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] cursor-pointer">
                                         Forzar desbloqueo
                                     </button>
@@ -171,21 +318,31 @@
                             </div>
                         </div>
                     @else
-                        <button wire:click="openExistingOrder({{ $takeaway->id }})"
-                                class="group text-left p-4 rounded-2xl bg-white dark:bg-[#181B20] border-2 border-amber-400/90 dark:border-amber-500/70 hover:border-orange-500 shadow-sm hover:shadow-md active:scale-95 transition-all cursor-pointer">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold text-stone-900 dark:text-stone-100 truncate">{{ $takeaway->table_name }}</span>
-                                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                    En espera
+                        <button type="button"
+                                wire:click="openExistingOrder({{ $takeaway->id }})"
+                                class="group text-left p-4 rounded-2xl border-2 border-orange-500/60 bg-gradient-to-b from-orange-500/10 to-white dark:from-orange-500/15 dark:to-[#181B20] shadow-lg shadow-orange-500/10 hover:-translate-y-1 active:scale-[0.98] transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2.5">
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span class="font-bold text-stone-900 dark:text-white truncate group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
+                                    {{ $takeaway->table_name }}
+                                </span>
+                                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-700 dark:text-orange-300 text-[10px] font-mono font-bold tabular-nums">
+                                    {{ $tw['minutes_open'] }} min
                                 </span>
                             </div>
-                            <div class="mt-2 text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">
+
+                            <div class="text-xl font-mono font-bold tabular-nums text-stone-900 dark:text-white">
                                 {{ $settings->formatMoney($takeaway->total) }}
                             </div>
-                            <div class="mt-2 pt-2 border-t border-stone-100 dark:border-stone-800 text-xs font-medium text-stone-500 dark:text-stone-400 flex items-center justify-between">
-                                <span>{{ (int) ($takeaway->active_items_qty ?? 0) }} platillo(s)</span>
-                                <span>{{ $takeaway->created_at->locale('es')->diffForHumans() }}</span>
+
+                            <div class="pt-2 border-t border-orange-500/15 flex items-center justify-between text-[11px] w-full">
+                                <span class="font-semibold text-stone-500 dark:text-stone-400">
+                                    {{ (int) ($takeaway->active_items_qty ?? 0) }} ítems
+                                </span>
+                                @if ($tw['item_status'] === 'pending')
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Por enviar</span>
+                                @elseif ($tw['item_status'] === 'kitchen')
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">En cocina</span>
+                                @endif
                             </div>
                         </button>
                     @endif
@@ -194,29 +351,29 @@
         </div>
     @endif
 
-    {{-- Mini-Modal: Confirmación Intencional para Abrir Mesa Libre --}}
+    {{-- MODAL: Confirmación "¿Abrir Mesa X?" (Anti-Mesas Fantasma) --}}
     @if ($confirmingTableNumber !== null)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-sm p-4">
             <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-sm overflow-hidden">
                 <div class="p-6 text-center space-y-3">
-                    <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 font-mono font-extrabold text-xl flex items-center justify-center">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-500/15 to-emerald-600/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-mono font-extrabold text-2xl flex items-center justify-center shadow-inner">
                         {{ str_pad((string) $confirmingTableNumber, 2, '0', STR_PAD_LEFT) }}
                     </div>
-                    <h2 class="text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                    <h2 class="text-xl font-extrabold text-stone-900 dark:text-white tracking-tight">
                         ¿Abrir Mesa {{ $confirmingTableNumber }}?
                     </h2>
-                    <p class="text-xs text-stone-500 dark:text-stone-400">
-                        Se creará una cuenta nueva para esta mesa. Si sales sin agregar productos, se liberará automáticamente.
+                    <p class="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+                        Se abrirá una comanda nueva. Si regresas sin agregar platillos, la mesa se liberará automáticamente.
                     </p>
                 </div>
 
                 <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center gap-2.5">
                     <button type="button" wire:click="cancelOpenTable"
-                            class="flex-1 px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm transition cursor-pointer">
                         Cancelar
                     </button>
                     <button type="button" wire:click="confirmOpenTable"
-                            class="flex-1 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-95 text-white font-bold text-sm shadow-lg shadow-orange-600/25 transition cursor-pointer">
                         Sí, abrir mesa
                     </button>
                 </div>
@@ -224,12 +381,15 @@
         </div>
     @endif
 
-    {{-- Modal: Nuevo Pedido Para Llevar --}}
+    {{-- MODAL: Nuevo Pedido Para Llevar / Mostrador --}}
     @if ($showTakeawayModal)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-sm p-4">
             <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">
-                    <h2 class="text-lg font-bold">Nuevo Pedido Para Llevar</h2>
+                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between border-b border-white/10">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-orange-400">Mostrador</div>
+                        <h2 class="text-lg font-bold">Nuevo Pedido Para Llevar</h2>
+                    </div>
                     <button wire:click="closeTakeawayModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
                 </div>
 
@@ -249,7 +409,7 @@
                             Cancelar
                         </button>
                         <button type="submit"
-                                class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-95 text-white font-bold text-sm shadow-lg shadow-orange-600/25 transition cursor-pointer">
                             Abrir Pedido &rarr;
                         </button>
                     </div>
