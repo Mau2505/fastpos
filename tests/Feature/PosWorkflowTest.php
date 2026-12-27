@@ -430,4 +430,51 @@ class PosWorkflowTest extends TestCase
             'reason' => 'Devolución sin preparar: Cliente se retiró (Autorizado por: Dueña Admin)',
         ]);
     }
+
+    public function test_adding_customizable_product_with_extras_saves_item_without_redirect_and_keeps_terminal_stable(): void
+    {
+        $mesero = User::where('email', 'mesero1@pos.local')->firstOrFail();
+        $salchipapa = Product::where('name', 'Salchipapa Ranchera')->firstOrFail();
+        $tocineta = Ingredient::where('name', 'Tocineta Ahumada')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 12',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $mesero->id,
+        ]);
+
+        Livewire::actingAs($mesero)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->assertSet('initialMobileTicketOpen', false)
+            ->call('selectProduct', $salchipapa->id)
+            ->assertSet('showModifierModal', true)
+            ->call('incrementExtra', $tocineta->id)
+            ->call('confirmAddProduct')
+            ->assertNoRedirect()
+            ->assertSet('showModifierModal', false)
+            ->assertSet('initialMobileTicketOpen', false)
+            ->assertSeeHtml('wire:key="pos-workspace"')
+            ->assertSeeHtml('wire:key="pos-poller"')
+            ->assertSee('Salchipapa Ranchera');
+
+        $expectedTotal = (float) $salchipapa->price + (float) $tocineta->extra_price;
+        $order->refresh();
+
+        $this->assertSame('open', $order->status);
+        $this->assertEquals($expectedTotal, (float) $order->total);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_id' => $salchipapa->id,
+            'quantity' => 1,
+            'status' => 'pending',
+            'line_total' => $expectedTotal,
+        ]);
+        $this->assertDatabaseHas('order_item_modifiers', [
+            'type' => 'extra',
+            'replacement_ingredient_id' => $tocineta->id,
+            'extra_price' => $tocineta->extra_price,
+        ]);
+    }
 }

@@ -27,53 +27,61 @@
     {{-- Lista de ítems con scroll independiente --}}
     <div class="flex-1 min-h-0 overflow-y-auto pos-scroll px-3.5 py-3 space-y-2.5">
         @forelse ($activeItems as $item)
-            @php $isPending = $item->status === 'pending'; @endphp
+            @php
+                $isPending = $item->status === 'pending';
+                $itemEmoji = \App\Support\MenuIcon::for($item->product?->category?->name, $item->product?->name);
+            @endphp
             <div wire:key="ticket-item-{{ $item->id }}"
                  class="rounded-xl border border-l-4 p-3 transition {{ $isPending ? 'border-l-amber-500 border-stone-200/80 dark:border-stone-800 bg-amber-50/40 dark:bg-[#1B1F27]' : 'border-l-emerald-500 border-stone-200/70 dark:border-stone-800/80 bg-stone-50/60 dark:bg-[#181C23]' }}">
                 <div class="flex items-start justify-between gap-2.5">
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="font-extrabold text-sm text-stone-900 dark:text-stone-100 leading-snug">
-                                <span class="font-mono {{ $isPending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">{{ $item->quantity }}x</span>
-                                {{ $item->product->name }}
-                            </span>
-                        </div>
-
-                        <div class="mt-1 flex items-center gap-1.5 flex-wrap">
-                            @if ($isPending)
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                    Por enviar
+                    <div class="flex items-start gap-2.5 flex-1 min-w-0">
+                        <span class="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-base shrink-0 mt-0.5">
+                            {{ $itemEmoji }}
+                        </span>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-extrabold text-sm text-stone-900 dark:text-stone-100 leading-snug">
+                                    <span class="font-mono {{ $isPending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">{{ $item->quantity }}x</span>
+                                    {{ $item->product->name }}
                                 </span>
-                            @else
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    En cocina
-                                </span>
-                            @endif
+                            </div>
 
-                            @foreach ($item->modifiers as $mod)
-                                @if ($mod->type === 'remove')
-                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
-                                        SIN {{ $mod->originalIngredient?->name }}
+                            <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                                @if ($isPending)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                        Por enviar
                                     </span>
-                                @elseif ($mod->type === 'swap')
-                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
-                                        CAMBIO {{ $mod->originalIngredient?->name }} &rarr; {{ $mod->replacementIngredient?->name }}
-                                    </span>
-                                @elseif ($mod->type === 'extra')
-                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
-                                        + EXTRA {{ $mod->replacementIngredient?->name }} (<span class="font-mono">{{ $settings->formatMoney($mod->extra_price) }}</span>)
+                                @else
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        En cocina
                                     </span>
                                 @endif
-                            @endforeach
-                        </div>
 
-                        @if ($item->notes)
-                            <div class="text-[11px] italic text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-[#121418] border border-stone-200/70 dark:border-stone-700/70 px-2 py-1 rounded-lg mt-1.5">
-                                Nota: {{ $item->notes }}
+                                @foreach ($item->modifiers as $mod)
+                                    @if ($mod->type === 'remove')
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+                                            SIN {{ $mod->originalIngredient?->name }}
+                                        </span>
+                                    @elseif ($mod->type === 'swap')
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+                                            CAMBIO {{ $mod->originalIngredient?->name }} &rarr; {{ $mod->replacementIngredient?->name }}
+                                        </span>
+                                    @elseif ($mod->type === 'extra')
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                                            + EXTRA {{ $mod->replacementIngredient?->name }} (<span class="font-mono">{{ $settings->formatMoney($mod->extra_price) }}</span>)
+                                        </span>
+                                    @endif
+                                @endforeach
                             </div>
-                        @endif
+
+                            @if ($item->notes)
+                                <div class="text-[11px] italic text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-[#121418] border border-stone-200/70 dark:border-stone-700/70 px-2 py-1 rounded-lg mt-1.5">
+                                    Nota: {{ $item->notes }}
+                                </div>
+                            @endif
+                        </div>
                     </div>
 
                     <div class="text-right shrink-0 flex flex-col items-end gap-1.5">
@@ -170,6 +178,7 @@
                     <button type="button"
                             wire:click="sendToKitchen"
                             class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2">
+                        <span class="text-base leading-none">🔥</span>
                         <span>Enviar a Cocina ({{ $pendingCount }})</span>
                     </button>
                 @elseif ($sentCount > 0)
@@ -182,8 +191,11 @@
                         <button type="button"
                                 wire:click="reprintKitchenTicket"
                                 title="Reimprimir comanda de platillos en cocina"
-                                class="shrink-0 px-3.5 py-3 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer">
-                            Reimprimir
+                                class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-3 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V4h12v5M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v6H6v-6z" />
+                            </svg>
+                            <span>Reimprimir</span>
                         </button>
                     </div>
                 @else
@@ -197,28 +209,34 @@
                 @if ($canCharge)
                     <button wire:click="openCheckoutModal"
                             @disabled($activeItems->isEmpty())
-                            class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:bg-stone-300 dark:disabled:bg-stone-800 disabled:text-stone-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition cursor-pointer">
-                        Cobrar Mesa
+                            class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:bg-stone-300 dark:disabled:bg-stone-800 disabled:text-stone-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition cursor-pointer inline-flex items-center justify-center gap-2">
+                        <span class="text-base leading-none">💵</span>
+                        <span>Cobrar Mesa</span>
                     </button>
                 @else
                     <button wire:click="backToTables"
-                            class="w-full px-4 py-2.5 rounded-xl bg-stone-200/80 dark:bg-[#1B1F27] hover:bg-stone-300/70 dark:hover:bg-stone-800 active:scale-[0.98] text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-sm transition cursor-pointer">
-                        Volver a Mesas
+                            class="w-full px-4 py-2.5 rounded-xl bg-stone-200/80 dark:bg-[#1B1F27] hover:bg-stone-300/70 dark:hover:bg-stone-800 active:scale-[0.98] text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-sm transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                        <span>&larr;</span>
+                        <span>Volver a Mesas</span>
                     </button>
                 @endif
 
                 @if ($pendingCount > 0 || $sentCount > 0)
                     <button type="button"
                             wire:click="openCancelOrderModal"
-                            class="w-full py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold text-xs transition cursor-pointer">
-                        Anular venta
+                            class="w-full py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span>Anular venta</span>
                     </button>
                 @endif
             </div>
         @else
             <button wire:click="$set('showReceiptModal', true)"
-                    class="w-full px-4 py-3 rounded-xl bg-stone-900 dark:bg-gradient-to-r dark:from-orange-600 dark:to-amber-600 hover:bg-stone-800 text-white font-semibold text-sm transition cursor-pointer">
-                Ver Recibo de Venta
+                    class="w-full px-4 py-3 rounded-xl bg-stone-900 dark:bg-gradient-to-r dark:from-orange-600 dark:to-amber-600 hover:bg-stone-800 text-white font-semibold text-sm transition cursor-pointer inline-flex items-center justify-center gap-2">
+                <span>🧾</span>
+                <span>Ver Recibo de Venta</span>
             </button>
         @endif
     </div>

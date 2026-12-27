@@ -31,6 +31,9 @@ class PosTerminal extends Component
     // Cajón móvil (Bottom Sheet) del ticket en pantallas < lg
     public bool $showMobileTicket = false;
 
+    // Estado inicial calculado una sola vez en mount() para que x-data no mute al pasar de 0 a 1 ítem
+    public bool $initialMobileTicketOpen = false;
+
     // Aviso suave en pantalla (ej. sin ítems pendientes por enviar)
     public ?string $statusNotice = null;
 
@@ -126,6 +129,10 @@ class PosTerminal extends Component
 
         $firstCategory = Category::query()->where('is_active', true)->orderBy('sort_order')->first();
         $this->selectedCategoryId = $firstCategory?->id;
+
+        $this->initialMobileTicketOpen = $this->order->items()
+            ->whereIn('status', ['pending', 'sent'])
+            ->exists();
 
         if ($this->order->status === 'paid') {
             $this->showReceiptModal = true;
@@ -844,10 +851,6 @@ class PosTerminal extends Component
             ->with(['category', 'recipes.ingredient'])
             ->orderBy('name');
 
-        if ($this->selectedCategoryId) {
-            $productsQuery->where('category_id', $this->selectedCategoryId);
-        }
-
         if (trim($this->productSearch) !== '') {
             $term = trim($this->productSearch);
             $productsQuery->where(function ($q) use ($term): void {
@@ -859,7 +862,7 @@ class PosTerminal extends Component
         $products = $productsQuery->get();
 
         $order = $this->order->load([
-            'items.product',
+            'items.product.category',
             'items.modifiers.originalIngredient',
             'items.modifiers.replacementIngredient',
         ]);
@@ -891,7 +894,7 @@ class PosTerminal extends Component
             : null;
 
         $modalProduct = $this->modalProductId
-            ? Product::query()->with(['recipes.ingredient'])->find($this->modalProductId)
+            ? Product::query()->with(['category', 'recipes.ingredient'])->find($this->modalProductId)
             : null;
 
         $extras = Ingredient::query()

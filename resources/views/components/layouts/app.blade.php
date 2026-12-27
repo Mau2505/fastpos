@@ -9,6 +9,7 @@
         && \App\Models\CashShift::query()->where('status', 'open')->exists();
 
     $isManagementActive = request()->routeIs('inventory.*', 'menu.manager', 'users.*', 'settings.*');
+    $isPosTerminal = request()->routeIs('pos.terminal');
 
     $activePill = 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-semibold shadow-xs';
     $inactivePill = 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5 hover:text-stone-900 dark:hover:text-white border border-transparent font-medium';
@@ -233,57 +234,47 @@
                     </div>
                 @endif
 
-                {{-- Botón Hamburguesa Móvil / Tablet (< lg) --}}
-                <button type="button"
-                        @click="mobileMenuOpen = !mobileMenuOpen"
-                        aria-label="Abrir menú de navegación"
-                        class="lg:hidden w-9 h-9 rounded-full bg-stone-100 dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 flex items-center justify-center transition cursor-pointer shrink-0">
-                    <svg x-show="!mobileMenuOpen" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                    <svg x-show="mobileMenuOpen" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
+                @if ($currentUser)
+                    {{-- Botón rápido Bloquear solo en móvil (< sm) para salir en 1 toque --}}
+                    <form method="POST" action="{{ route('logout') }}" class="sm:hidden shrink-0">
+                        @csrf
+                        <button type="submit"
+                                title="Bloquear sesión"
+                                aria-label="Bloquear sesión"
+                                class="w-9 h-9 rounded-full bg-rose-500/10 hover:bg-rose-600 text-rose-600 dark:text-rose-400 hover:text-white border border-rose-500/25 flex items-center justify-center transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                            </svg>
+                        </button>
+                    </form>
+                @endif
+
+                {{-- Botón Hamburguesa Móvil / Tablet (< lg) — solo para Gestión (Admin) --}}
+                @if ($isAdminUser)
+                    <button type="button"
+                            @click="mobileMenuOpen = !mobileMenuOpen"
+                            aria-label="Abrir menú de gestión"
+                            class="lg:hidden w-9 h-9 rounded-full bg-stone-100 dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 flex items-center justify-center transition cursor-pointer shrink-0">
+                        <svg x-show="!mobileMenuOpen" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                        <svg x-show="mobileMenuOpen" x-cloak class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                @endif
             </div>
         </div>
 
-        {{-- Cajón Desplegable Móvil / Tablet (< lg) --}}
-        <div x-show="mobileMenuOpen"
-             x-cloak
-             x-transition.opacity.duration.150ms
-             @click.outside="mobileMenuOpen = false"
-             class="lg:hidden border-t border-stone-200/80 dark:border-stone-800/80 bg-white/95 dark:bg-[#0F1115]/95 backdrop-blur-md px-4 py-4 space-y-4 shadow-xl">
+        {{-- Cajón Desplegable Móvil / Tablet (< lg): Solo Gestión (Admin) --}}
+        @if ($isAdminUser)
+            <div x-show="mobileMenuOpen"
+                 x-cloak
+                 x-transition.opacity.duration.150ms
+                 @click.outside="mobileMenuOpen = false"
+                 class="lg:hidden border-t border-stone-200/80 dark:border-stone-800/80 bg-white/95 dark:bg-[#0F1115]/95 backdrop-blur-md px-4 py-4 space-y-4 shadow-xl">
 
-            {{-- Sección 1: Operación --}}
-            <div class="space-y-2">
-                <div class="text-[10px] font-bold uppercase tracking-widest text-stone-400 px-1">Operación</div>
-                <div class="grid grid-cols-2 gap-2">
-                    <a href="{{ route('pos.tables') }}" wire:navigate @click="mobileMenuOpen = false"
-                       class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('pos.*') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
-                        Mesas
-                    </a>
-                    <a href="{{ route('menu.catalog') }}" wire:navigate @click="mobileMenuOpen = false"
-                       class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('menu.catalog') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
-                        Carta
-                    </a>
-                    <a href="{{ route('kitchen.display') }}" wire:navigate @click="mobileMenuOpen = false"
-                       class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('kitchen.*') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
-                        Cocina
-                    </a>
-                    @if ($canChargeUser)
-                        <a href="{{ route('cash.register') }}" wire:navigate @click="mobileMenuOpen = false"
-                           class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('cash.*') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
-                            <span class="w-2 h-2 rounded-full {{ $hasOpenCashShift ? 'bg-emerald-500' : 'bg-amber-400' }}"></span>
-                            Caja
-                        </a>
-                    @endif
-                </div>
-            </div>
-
-            {{-- Sección 2: Gestión (SOLO Admin) --}}
-            @if ($isAdminUser)
-                <div class="space-y-2 pt-3 border-t border-stone-200/70 dark:border-stone-800/80">
+                <div class="space-y-2">
                     <div class="text-[10px] font-bold uppercase tracking-widest text-stone-400 px-1">Gestión</div>
                     <div class="grid grid-cols-2 gap-2">
                         <a href="{{ route('inventory.dashboard') }}" wire:navigate @click="mobileMenuOpen = false"
@@ -304,38 +295,88 @@
                         </a>
                     </div>
                 </div>
-            @endif
 
-            @if ($currentUser)
-                <div class="pt-3 border-t border-stone-200/70 dark:border-stone-800/80 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-9 h-9 rounded-full bg-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            {{ mb_strtoupper(mb_substr($currentUser->name, 0, 1)) }}
-                        </span>
-                        <div class="leading-tight min-w-0">
-                            <div class="text-sm font-bold text-stone-900 dark:text-white truncate">{{ $currentUser->name }}</div>
-                            <div class="text-[11px] font-semibold text-orange-600 dark:text-orange-400">{{ $currentUser->roleLabel() }}</div>
+                @if ($currentUser)
+                    <div class="pt-3 border-t border-stone-200/70 dark:border-stone-800/80 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-full bg-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                {{ mb_strtoupper(mb_substr($currentUser->name, 0, 1)) }}
+                            </span>
+                            <div class="leading-tight min-w-0">
+                                <div class="text-sm font-bold text-stone-900 dark:text-white truncate">{{ $currentUser->name }}</div>
+                                <div class="text-[11px] font-semibold text-orange-600 dark:text-orange-400">{{ $currentUser->roleLabel() }}</div>
+                            </div>
                         </div>
-                    </div>
 
-                    <form method="POST" action="{{ route('logout') }}" class="shrink-0">
-                        @csrf
-                        <button type="submit"
-                                class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm cursor-pointer whitespace-nowrap">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                            </svg>
-                            <span>Bloquear</span>
-                        </button>
-                    </form>
-                </div>
-            @endif
-        </div>
+                        <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+                            @csrf
+                            <button type="submit"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm cursor-pointer whitespace-nowrap">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                </svg>
+                                <span>Bloquear</span>
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </div>
+        @endif
     </header>
 
-    <main class="pt-6 pb-10 px-4 sm:px-6 max-w-7xl mx-auto">
+    <main class="pt-4 sm:pt-6 {{ $isPosTerminal ? 'pb-10' : 'pb-24 lg:pb-10' }} px-3.5 sm:px-6 max-w-7xl mx-auto">
         {{ $slot }}
     </main>
+
+    {{-- Bottom Tab Bar fija estilo App Nativa en móvil (< lg), oculta en pos.terminal --}}
+    @if (! $isPosTerminal)
+        <nav aria-label="Navegación principal móvil"
+             class="fixed bottom-0 inset-x-0 z-40 lg:hidden backdrop-blur-md bg-white/90 dark:bg-[#0F1115]/95 border-t border-stone-200 dark:border-stone-800 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-4px_24px_rgba(0,0,0,0.45)]">
+            <div class="grid {{ $canChargeUser ? 'grid-cols-4' : 'grid-cols-3' }} h-16 max-w-lg mx-auto px-1">
+                <a href="{{ route('pos.tables') }}" wire:navigate
+                   class="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition {{ request()->routeIs('pos.tables') ? 'text-orange-600 dark:text-orange-400' : 'text-stone-500 dark:text-stone-400' }}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('pos.tables') ? '2.2' : '1.8' }}" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    <span>Mesas</span>
+                </a>
+
+                <a href="{{ route('menu.catalog') }}" wire:navigate
+                   class="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition {{ request()->routeIs('menu.catalog') ? 'text-orange-600 dark:text-orange-400' : 'text-stone-500 dark:text-stone-400' }}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('menu.catalog') ? '2.2' : '1.8' }}" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                    <span>Carta</span>
+                </a>
+
+                <a href="{{ route('kitchen.display') }}" wire:navigate
+                   class="relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition {{ request()->routeIs('kitchen.*') ? 'text-orange-600 dark:text-orange-400' : 'text-stone-500 dark:text-stone-400' }}">
+                    <span class="relative inline-flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('kitchen.*') ? '2.2' : '1.8' }}" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.5 3 5 5.6 5 9a5 5 0 11-10 0c0-2.1 1.1-4.1 2.2-5.4.2 1.6 1 2.6 2 3.1-.1-2.5.3-4.7.8-6.7z" />
+                        </svg>
+                        <span class="absolute -top-2 -right-4 scale-90">
+                            <livewire:kitchen-badge />
+                        </span>
+                    </span>
+                    <span>Cocina</span>
+                </a>
+
+                @if ($canChargeUser)
+                    <a href="{{ route('cash.register') }}" wire:navigate
+                       class="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition {{ request()->routeIs('cash.*') ? 'text-orange-600 dark:text-orange-400' : 'text-stone-500 dark:text-stone-400' }}">
+                        <span class="relative inline-flex items-center justify-center">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="{{ request()->routeIs('cash.*') ? '2.2' : '1.8' }}" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span class="absolute -top-0.5 -right-1 w-2 h-2 rounded-full {{ $hasOpenCashShift ? 'bg-emerald-500' : 'bg-amber-400' }} ring-2 ring-white dark:ring-[#0F1115]"></span>
+                        </span>
+                        <span>Caja</span>
+                    </a>
+                @endif
+            </div>
+        </nav>
+    @endif
 
     @livewireScripts
 </body>

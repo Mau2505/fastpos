@@ -12,45 +12,45 @@
         </div>
     @endif
 
-    {{-- ENCABEZADO HERO DEL SALÓN (Identidad unificada con Carta Digital) --}}
-    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
+    {{-- ENCABEZADO HERO DEL SALÓN (Compacto en móvil) --}}
+    <section class="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-4 sm:p-6">
         <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-orange-600/20 blur-3xl"></div>
         <div class="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
 
-        <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-            <div class="flex items-start sm:items-center gap-4">
+        <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 sm:gap-5">
+            <div class="flex items-center gap-3 sm:gap-4">
                 @if ($logoUrl)
                     <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}"
-                         class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-white/10 shadow-lg shrink-0 bg-white/5">
+                         class="w-11 h-11 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl object-cover ring-2 ring-white/10 shadow-lg shrink-0 bg-white/5">
                 @else
-                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-orange-600/30 shrink-0">
+                    <div class="w-11 h-11 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-base sm:text-xl flex items-center justify-center shadow-lg shadow-orange-600/30 shrink-0">
                         {{ mb_strtoupper(mb_substr($settings->business_name, 0, 2)) }}
                     </div>
                 @endif
 
-                <div class="space-y-1.5">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
+                <div class="space-y-0.5 sm:space-y-1.5 min-w-0">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
                         <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
                         Salón Principal
                     </span>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                    <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight leading-tight truncate">
                         {{ $settings->business_name }}
                     </h1>
-                    <p class="text-xs sm:text-sm text-stone-400 max-w-md">
+                    <p class="hidden sm:block text-xs sm:text-sm text-stone-400 max-w-md">
                         Control de mesas, pedidos en vivo y servicio al instante.
                     </p>
                 </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2.5 shrink-0">
-                <span class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-stone-300 text-[11px] font-mono">
+            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0">
+                <span class="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-stone-300 text-[11px] font-mono">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>En vivo &middot; {{ now()->locale('es')->translatedFormat('d M Y · h:i A') }}</span>
                 </span>
 
                 <button type="button"
                         wire:click="openTakeawayModal"
-                        class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/25 transition-all cursor-pointer">
+                        class="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-600/25 transition-all cursor-pointer">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
@@ -60,64 +60,76 @@
         </div>
     </section>
 
-    {{-- MINI-KPIs EN VIVO (3 tarjetas compactas) --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-        {{-- KPI 1: Mesas Libres --}}
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
-            <div>
-                <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Mesas Libres</div>
-                <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">
+    {{-- MINI-KPIs EN VIVO (3 cuadritos en 1 sola fila horizontal en móvil) --}}
+    <div class="grid grid-cols-3 gap-2 sm:gap-4">
+        {{-- KPI 1: Libres --}}
+        <div class="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between text-center sm:text-left gap-1 sm:gap-3">
+            <div class="min-w-0">
+                <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 truncate">
+                    <span class="sm:hidden">Libres</span>
+                    <span class="hidden sm:inline">Mesas Libres</span>
+                </div>
+                <div class="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">
                     {{ $freeCount }}
                 </div>
-                <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">de {{ $settings->total_tables }} disponibles</div>
+                <div class="hidden sm:block text-[11px] text-stone-400 dark:text-stone-500 mt-1">de {{ $settings->total_tables }} disponibles</div>
             </div>
-            <div class="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
             </div>
         </div>
 
-        {{-- KPI 2: Mesas Ocupadas --}}
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
-            <div>
-                <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Mesas Ocupadas</div>
-                <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-orange-600 dark:text-orange-400 leading-none">
+        {{-- KPI 2: Ocupadas --}}
+        <div class="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between text-center sm:text-left gap-1 sm:gap-3">
+            <div class="min-w-0">
+                <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 truncate">
+                    <span class="sm:hidden">Ocupadas</span>
+                    <span class="hidden sm:inline">Mesas Ocupadas</span>
+                </div>
+                <div class="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-mono font-bold tabular-nums text-orange-600 dark:text-orange-400 leading-none">
                     {{ $occupiedCount }}
                 </div>
-                <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">en servicio ahora</div>
+                <div class="hidden sm:block text-[11px] text-stone-400 dark:text-stone-500 mt-1">en servicio ahora</div>
             </div>
-            <div class="w-11 h-11 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+            <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             </div>
         </div>
 
-        {{-- KPI 3: Consumo Activo (Admin/Cajero) o Pedidos Activos (Mesero) --}}
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between gap-3">
+        {{-- KPI 3: Consumo Activo (Admin/Cajero) o Activos (Mesero) --}}
+        <div class="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between text-center sm:text-left gap-1 sm:gap-3">
             @if ($canCharge)
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Consumo Activo</div>
-                    <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-stone-900 dark:text-white leading-none">
+                <div class="min-w-0">
+                    <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 truncate">
+                        <span class="sm:hidden">Consumo</span>
+                        <span class="hidden sm:inline">Consumo Activo</span>
+                    </div>
+                    <div class="mt-0.5 sm:mt-1 text-base sm:text-3xl font-mono font-bold tabular-nums text-stone-900 dark:text-white leading-none truncate">
                         {{ $settings->formatMoney($activeSalonTotal) }}
                     </div>
-                    <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 font-mono">{{ $activeOrdersCount }} orden(es) abierta(s)</div>
+                    <div class="hidden sm:block text-[11px] text-stone-400 dark:text-stone-500 mt-1 font-mono">{{ $activeOrdersCount }} orden(es) abierta(s)</div>
                 </div>
-                <div class="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 items-center justify-center shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                 </div>
             @else
-                <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Pedidos Activos</div>
-                    <div class="mt-1 text-2xl sm:text-3xl font-mono font-bold tabular-nums text-stone-900 dark:text-white leading-none">
+                <div class="min-w-0">
+                    <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 truncate">
+                        <span class="sm:hidden">Activos</span>
+                        <span class="hidden sm:inline">Pedidos Activos</span>
+                    </div>
+                    <div class="mt-0.5 sm:mt-1 text-xl sm:text-3xl font-mono font-bold tabular-nums text-stone-900 dark:text-white leading-none">
                         {{ $activeOrdersCount }}
                     </div>
-                    <div class="text-[11px] text-stone-400 dark:text-stone-500 mt-1">mesas y mostrador</div>
+                    <div class="hidden sm:block text-[11px] text-stone-400 dark:text-stone-500 mt-1">mesas y mostrador</div>
                 </div>
-                <div class="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 items-center justify-center shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                     </svg>

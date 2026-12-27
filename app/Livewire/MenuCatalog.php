@@ -43,10 +43,6 @@ class MenuCatalog extends Component
             ->orderBy('category_id')
             ->orderBy('name');
 
-        if ($this->selectedCategoryId) {
-            $productsQuery->where('category_id', $this->selectedCategoryId);
-        }
-
         if (trim($this->search) !== '') {
             $term = trim($this->search);
             $productsQuery->where(function ($q) use ($term): void {
@@ -55,7 +51,11 @@ class MenuCatalog extends Component
             });
         }
 
-        $products = $productsQuery->get();
+        $allMatchingProducts = $productsQuery->get();
+
+        $products = $this->selectedCategoryId
+            ? $allMatchingProducts->where('category_id', $this->selectedCategoryId)->values()
+            : $allMatchingProducts;
 
         $groupedProducts = $categories
             ->map(function (Category $category) use ($products): array {
@@ -67,12 +67,24 @@ class MenuCatalog extends Component
             ->filter(fn (array $group): bool => $group['items']->isNotEmpty())
             ->values();
 
+        $mobileGroupedProducts = $categories
+            ->map(function (Category $category) use ($allMatchingProducts): array {
+                return [
+                    'category' => $category,
+                    'items' => $allMatchingProducts->where('category_id', $category->id)->values(),
+                ];
+            })
+            ->filter(fn (array $group): bool => $group['items']->isNotEmpty())
+            ->values();
+
         return view('livewire.menu-catalog', [
             'settings' => $settings,
             'categories' => $categories,
             'totalProductsCount' => $totalProductsCount,
             'products' => $products,
+            'allMatchingProducts' => $allMatchingProducts,
             'groupedProducts' => $groupedProducts,
+            'mobileGroupedProducts' => $mobileGroupedProducts,
         ]);
     }
 }
