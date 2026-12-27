@@ -16,6 +16,7 @@ class Order extends Model
         'subtotal',
         'total',
         'payment_method',
+        'reference',
         'payment_details',
         'inventory_deducted',
         'user_id',
@@ -64,6 +65,16 @@ class Order extends Model
     public function isTakeaway(): bool
     {
         return str_starts_with((string) $this->table_name, 'Para Llevar');
+    }
+
+    public function isSplitSubAccount(): bool
+    {
+        return str_contains((string) $this->table_name, '(Cuenta ');
+    }
+
+    public function baseTableName(): string
+    {
+        return trim((string) preg_replace('/\s*\(Cuenta\s+\d+\)\s*$/i', '', (string) $this->table_name));
     }
 
     /**

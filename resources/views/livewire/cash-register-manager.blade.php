@@ -184,62 +184,244 @@
                 </div>
             @endif
 
-            {{-- Tabla en Vivo de Movimientos de Caja Menor del Turno --}}
+            {{-- MONITOREO EN 2 PESTAÑAS: INGRESOS (VENTAS) VS. EGRESOS (COMPRAS Y SALIDAS) --}}
             <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
-                    <div>
-                        <h2 class="text-base font-bold text-stone-900 dark:text-stone-100">Movimientos de Caja Menor (Turno Actual)</h2>
-                        <p class="text-xs text-stone-500 dark:text-stone-400">Gastos menores (hielo, bolsas, domicilios) e inyecciones de sencillo.</p>
+                {{-- Barra de Pestañas --}}
+                <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#121418] flex flex-wrap items-center justify-between gap-3">
+                    <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 shadow-xs">
+                        <button type="button"
+                                wire:click="setActiveTab('sales')"
+                                class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer {{ $activeTab === 'sales' ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5' }}">
+                            <span>💰 Ventas del Turno</span>
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums {{ $activeTab === 'sales' ? 'bg-white/20 text-white' : 'bg-stone-100 dark:bg-[#121418] text-stone-500 dark:text-stone-400' }}">
+                                {{ $shiftSalesCount }}
+                            </span>
+                        </button>
+
+                        <button type="button"
+                                wire:click="setActiveTab('movements')"
+                                class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer {{ $activeTab === 'movements' ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5' }}">
+                            <span>🛒 Compras y Salidas</span>
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums {{ $activeTab === 'movements' ? 'bg-white/20 text-white' : 'bg-stone-100 dark:bg-[#121418] text-stone-500 dark:text-stone-400' }}">
+                                {{ $shiftMovements->count() }}
+                            </span>
+                        </button>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full bg-stone-100 dark:bg-[#121418] text-stone-600 dark:text-stone-300 text-xs font-mono font-bold">
-                        {{ $shiftMovements->count() }} registro(s)
-                    </span>
+
+                    @if ($activeTab === 'movements')
+                        <div class="flex items-center gap-2">
+                            <button type="button" wire:click="openMovementModal('outflow')"
+                                    class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-xs transition cursor-pointer">
+                                &minus; Salida / Compra
+                            </button>
+                            <button type="button" wire:click="openMovementModal('inflow')"
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-xs transition cursor-pointer">
+                                + Entrada
+                            </button>
+                        </div>
+                    @endif
                 </div>
 
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                        <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
-                            <tr>
-                                <th class="px-5 py-3 text-left">Hora</th>
-                                <th class="px-5 py-3 text-center">Tipo</th>
-                                <th class="px-5 py-3 text-left">Motivo</th>
-                                <th class="px-5 py-3 text-left">Registrado por</th>
-                                <th class="px-5 py-3 text-right">Monto</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
-                            @forelse ($shiftMovements as $mov)
-                                <tr class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
-                                    <td class="px-5 py-3 text-xs font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
-                                        {{ $mov->created_at->format('h:i A') }}
-                                    </td>
-                                    <td class="px-5 py-3 text-center">
-                                        @if ($mov->type === 'inflow')
-                                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                                Entrada
-                                            </span>
-                                        @else
-                                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                                                Salida / Gasto
-                                            </span>
-                                        @endif
-                                    </td>
-                                    <td class="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">{{ $mov->reason }}</td>
-                                    <td class="px-5 py-3 text-xs text-stone-500 dark:text-stone-400">{{ $mov->user?->name ?? '—' }}</td>
-                                    <td class="px-5 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap {{ $mov->type === 'inflow' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
-                                        {{ $mov->type === 'inflow' ? '+' : '-' }}{{ $settings->formatMoney($mov->amount) }}
-                                    </td>
-                                </tr>
-                            @empty
+                @if ($activeTab === 'sales')
+                    {{-- PESTAÑA 1: VENTAS DEL TURNO --}}
+                    <div class="p-4 sm:p-5 space-y-4 border-b border-stone-200 dark:border-stone-800">
+                        {{-- Buscador por referencia / #orden + pills por método de pago --}}
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="relative flex-1 max-w-md">
+                                <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" />
+                                </svg>
+                                <input type="text"
+                                       wire:model.live.debounce.200ms="salesSearch"
+                                       placeholder="Buscar por Ref. 6 dígitos o #orden..."
+                                       class="w-full pl-10 pr-9 py-2 rounded-xl bg-stone-50 dark:bg-[#121418] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                @if (trim($salesSearch) !== '')
+                                    <button type="button"
+                                            wire:click="$set('salesSearch', '')"
+                                            title="Limpiar búsqueda"
+                                            class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-200 flex items-center justify-center text-xs font-bold cursor-pointer">
+                                        &#10005;
+                                    </button>
+                                @endif
+                            </div>
+
+                            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+                                @php
+                                    $methodFilters = [
+                                        'all' => ['label' => 'Todos', 'icon' => '✨'],
+                                        'Efectivo' => ['label' => 'Efectivo', 'icon' => '💵'],
+                                        'Nequi' => ['label' => 'Nequi', 'icon' => '📱'],
+                                        'Daviplata' => ['label' => 'Daviplata', 'icon' => '📲'],
+                                        'Datáfono' => ['label' => 'Datáfono', 'icon' => '💳'],
+                                        'Pago Mixto' => ['label' => 'Mixto', 'icon' => '🔀'],
+                                    ];
+                                @endphp
+                                @foreach ($methodFilters as $key => $meta)
+                                    <button type="button"
+                                            wire:click="setSalesMethodFilter('{{ $key }}')"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer {{ $salesMethodFilter === $key ? 'bg-orange-600 text-white shadow-xs' : 'bg-stone-100 dark:bg-[#121418] text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-800 hover:border-orange-500/50' }}">
+                                        <span class="text-xs leading-none">{{ $meta['icon'] }}</span>
+                                        <span>{{ $meta['label'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        {{-- Desglose rápido por método (SOLO ADMIN para respetar Arqueo Ciego) --}}
+                        @if ($isAdmin && $liveTotals)
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 text-xs font-mono font-bold tabular-nums">
+                                    <span>💵</span>
+                                    <span>{{ $settings->formatMoney($liveTotals['sales_cash']) }}</span>
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-sky-800 dark:text-sky-300 text-xs font-mono font-bold tabular-nums">
+                                    <span>📱 Nequi:</span>
+                                    <span>{{ $settings->formatMoney($liveTotals['sales_nequi']) }}</span>
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-300 text-xs font-mono font-bold tabular-nums">
+                                    <span>📲 Daviplata:</span>
+                                    <span>{{ $settings->formatMoney($liveTotals['sales_daviplata']) }}</span>
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 text-xs font-mono font-bold tabular-nums">
+                                    <span>💳 Datáfono:</span>
+                                    <span>{{ $settings->formatMoney($liveTotals['sales_card']) }}</span>
+                                </span>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
+                            <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                                 <tr>
-                                    <td colspan="5" class="px-5 py-8 text-center text-stone-400 text-xs sm:text-sm">
-                                        Sin entradas ni salidas menores registradas en este turno.
-                                    </td>
+                                    <th class="px-5 py-3 text-left">Hora</th>
+                                    <th class="px-5 py-3 text-left">Orden / Mesa</th>
+                                    <th class="px-5 py-3 text-left">Método</th>
+                                    <th class="px-5 py-3 text-left">Referencia</th>
+                                    <th class="px-5 py-3 text-left">Cobrado por</th>
+                                    <th class="px-5 py-3 text-right">Monto</th>
                                 </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                                @forelse ($shiftSales as $sale)
+                                    @php
+                                        $methodLabel = $sale->payment_method === 'mixto' ? 'Pago Mixto' : (string) $sale->payment_method;
+                                        $methodIcon = \App\Support\MenuIcon::forPaymentMethod($methodLabel);
+                                    @endphp
+                                    <tr wire:key="shift-sale-{{ $sale->id }}" class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                                        <td class="px-5 py-3 text-xs font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
+                                            {{ ($sale->paid_at ?? $sale->updated_at)?->format('H:i') }}
+                                        </td>
+                                        <td class="px-5 py-3 whitespace-nowrap">
+                                            <span class="font-bold text-stone-900 dark:text-stone-100">{{ $sale->table_name }}</span>
+                                            <span class="text-xs font-mono text-stone-400 ml-1">#{{ $sale->id }}</span>
+                                        </td>
+                                        <td class="px-5 py-3 whitespace-nowrap">
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-stone-100 dark:bg-[#121418] text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-stone-700">
+                                                <span class="text-xs leading-none">{{ $methodIcon }}</span>
+                                                <span>{{ $methodLabel }}</span>
+                                            </span>
+                                        </td>
+                                        <td class="px-5 py-3 whitespace-nowrap">
+                                            @if (in_array($sale->payment_method, ['Pago Mixto', 'mixto'], true) && ! empty($sale->payment_details['splits']))
+                                                <div class="flex flex-wrap gap-1.5">
+                                                    @php $hasAnySplitRef = false; @endphp
+                                                    @foreach ($sale->payment_details['splits'] as $split)
+                                                        @if (! empty($split['reference']))
+                                                            @php $hasAnySplitRef = true; @endphp
+                                                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-300 font-mono font-bold tracking-wider text-xs">
+                                                                {{ $split['method'] }} · Ref: #{{ $split['reference'] }}
+                                                            </span>
+                                                        @endif
+                                                    @endforeach
+                                                    @if (! $hasAnySplitRef)
+                                                        <span class="text-xs text-stone-400">—</span>
+                                                    @endif
+                                                </div>
+                                            @elseif ($sale->reference)
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-300 font-mono font-bold tracking-wider text-xs">
+                                                    Ref: #{{ $sale->reference }}
+                                                </span>
+                                            @else
+                                                <span class="text-xs text-stone-400">—</span>
+                                            @endif
+                                        </td>
+                                        <td class="px-5 py-3 text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">
+                                            {{ $sale->user?->name ?? '—' }}
+                                        </td>
+                                        <td class="px-5 py-3 text-right font-mono font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">
+                                            {{ $settings->formatMoney($sale->total) }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="px-5 py-10 text-center space-y-2">
+                                            <p class="text-stone-500 dark:text-stone-400 text-xs sm:text-sm font-medium">
+                                                @if (trim($salesSearch) !== '' || $salesMethodFilter !== 'all')
+                                                    No se encontraron ventas con ese filtro o referencia.
+                                                @else
+                                                    Aún no hay ventas cobradas en este turno.
+                                                @endif
+                                            </p>
+                                            @if (trim($salesSearch) !== '' || $salesMethodFilter !== 'all')
+                                                <button type="button" wire:click="clearSalesFilters"
+                                                        class="px-3.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">
+                                                    Limpiar filtros
+                                                </button>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    {{-- PESTAÑA 2: COMPRAS Y SALIDAS MENORES DE CAJA --}}
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
+                            <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                                <tr>
+                                    <th class="px-5 py-3 text-left">Hora</th>
+                                    <th class="px-5 py-3 text-center">Tipo</th>
+                                    <th class="px-5 py-3 text-left">Motivo / Descripción</th>
+                                    <th class="px-5 py-3 text-left">Registrado por</th>
+                                    <th class="px-5 py-3 text-right">Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                                @forelse ($shiftMovements as $mov)
+                                    <tr wire:key="shift-mov-{{ $mov->id }}" class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                                        <td class="px-5 py-3 text-xs font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
+                                            {{ $mov->created_at->format('H:i') }}
+                                        </td>
+                                        <td class="px-5 py-3 text-center">
+                                            @if ($mov->type === 'inflow')
+                                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                                    Entrada
+                                                </span>
+                                            @else
+                                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                                    Salida / Compra
+                                                </span>
+                                            @endif
+                                        </td>
+                                        <td class="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">{{ $mov->reason }}</td>
+                                        <td class="px-5 py-3 text-xs text-stone-500 dark:text-stone-400">{{ $mov->user?->name ?? '—' }}</td>
+                                        <td class="px-5 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap {{ $mov->type === 'inflow' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
+                                            {{ $mov->type === 'inflow' ? '+' : '-' }}{{ $settings->formatMoney($mov->amount) }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="px-5 py-10 text-center text-stone-400 text-xs sm:text-sm">
+                                            Sin compras ni salidas menores registradas en este turno.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
         </section>
     @endif
@@ -495,6 +677,18 @@
                                 @endif
                             </div>
                         </div>
+
+                        @if ($receiptShift->orders && $receiptShift->orders->isNotEmpty())
+                            <div class="space-y-1 border-t border-dashed border-stone-400 pt-2">
+                                <div class="font-bold uppercase text-[11px]">Referencias Digitales</div>
+                                @foreach ($receiptShift->orders as $rOrder)
+                                    <div class="flex justify-between gap-2 text-[11px]">
+                                        <span class="truncate">#{{ $rOrder->id }} {{ $rOrder->payment_method }}</span>
+                                        <span class="font-bold whitespace-nowrap">Ref: #{{ $rOrder->reference }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
 
                         @if ($receiptShift->closing_notes)
                             <div class="text-[11px] border-t border-dashed border-stone-400 pt-2">

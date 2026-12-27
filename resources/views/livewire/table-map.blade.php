@@ -336,6 +336,72 @@
         @endforeach
     </div>
 
+    {{-- CUENTAS DIVIDIDAS ACTIVAS --}}
+    @if ($splitOrders->isNotEmpty())
+        <div class="pt-5 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-2">
+                <span>✂️ Cuentas Divididas Activas</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono text-[10px] font-bold">
+                    {{ $splitOrders->count() }}
+                </span>
+            </h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                @foreach ($splitOrders as $sp)
+                    @php $splitOrder = $sp['order']; @endphp
+                    @if ($sp['is_locked'])
+                        <div class="p-4 rounded-2xl border-2 border-rose-500/60 bg-gradient-to-b from-rose-500/10 to-white dark:from-rose-500/15 dark:to-[#181B20] shadow-lg shadow-rose-500/10 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-stone-900 dark:text-white truncate">{{ $splitOrder->table_name }}</span>
+                                <span class="shrink-0 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-mono font-bold">
+                                    {{ $sp['minutes_open'] }} min
+                                </span>
+                            </div>
+                            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-bold">
+                                &#128274; Editando: {{ $sp['locked_by_name'] }}
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-rose-500/15">
+                                <span class="font-bold font-mono tabular-nums text-stone-900 dark:text-white">{{ $settings->formatMoney($splitOrder->total) }}</span>
+                                @if ($isAdmin)
+                                    <button type="button" wire:click="forceUnlock({{ $splitOrder->id }})"
+                                            class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] cursor-pointer">
+                                        Forzar desbloqueo
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
+                    @else
+                        <button type="button"
+                                wire:click="openExistingOrder({{ $splitOrder->id }})"
+                                class="group text-left p-4 rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-amber-500/10 to-white dark:from-amber-500/15 dark:to-[#181B20] shadow-lg shadow-amber-500/10 hover:-translate-y-1 active:scale-[0.98] transition-all duration-150 cursor-pointer flex flex-col justify-between gap-2.5">
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span class="font-bold text-stone-900 dark:text-white truncate group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
+                                    {{ $splitOrder->table_name }}
+                                </span>
+                                <span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[10px] font-mono font-bold tabular-nums">
+                                    {{ $sp['minutes_open'] }} min
+                                </span>
+                            </div>
+
+                            <div class="text-xl font-mono font-bold tabular-nums text-stone-900 dark:text-white">
+                                {{ $settings->formatMoney($splitOrder->total) }}
+                            </div>
+
+                            <div class="pt-2 border-t border-amber-500/15 flex items-center justify-between text-[11px] w-full">
+                                <span class="font-semibold text-stone-500 dark:text-stone-400">
+                                    {{ (int) ($splitOrder->active_items_qty ?? 0) }} ítems
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                                    Subcuenta
+                                </span>
+                            </div>
+                        </button>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- PEDIDOS PARA LLEVAR / MOSTRADOR EN ESPERA --}}
     @if ($takeawayOrders->isNotEmpty())
         <div class="pt-5 border-t border-stone-200/80 dark:border-stone-800/80 space-y-3">

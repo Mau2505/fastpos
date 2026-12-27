@@ -49,6 +49,32 @@ class CashRegisterManager extends Component
 
     public string $feedbackTone = 'success';
 
+    // Pestañas del turno activo ('sales' = Ventas del Turno, 'movements' = Compras y Salidas)
+    public string $activeTab = 'sales';
+
+    // Filtros reactivos para la pestaña de Ventas del Turno
+    public string $salesSearch = '';
+
+    public string $salesMethodFilter = 'all';
+
+    public function setActiveTab(string $tab): void
+    {
+        if (in_array($tab, ['sales', 'movements'], true)) {
+            $this->activeTab = $tab;
+        }
+    }
+
+    public function setSalesMethodFilter(string $method): void
+    {
+        $this->salesMethodFilter = $method;
+    }
+
+    public function clearSalesFilters(): void
+    {
+        $this->salesSearch = '';
+        $this->salesMethodFilter = 'all';
+    }
+
     public function mount()
     {
         if (! Auth::user()?->canCharge()) {
@@ -138,6 +164,7 @@ class CashRegisterManager extends Component
         );
 
         $this->showMovementModal = false;
+        $this->activeTab = 'movements';
         $this->feedbackTone = 'success';
         $this->feedbackMessage = $validated['movementType'] === 'inflow'
             ? 'Entrada de efectivo registrada en el turno.'
@@ -234,6 +261,8 @@ class CashRegisterManager extends Component
 
         $liveTotals = null;
         $shiftMovements = collect();
+        $shiftSales = collect();
+        $shiftSalesCount = 0;
 
         if ($openShift) {
             $shiftMovements = $openShift->movements()
@@ -241,7 +270,56 @@ class CashRegisterManager extends Component
                 ->latest('id')
                 ->get();
 
-            // Solo calcular y exponer totales en vivo si el usuario es administrador
+            $salesBaseQuery = Order::query()
+                ->where('status', 'paid')
+                ->where(function ($q) use ($openShift): void {
+                    $q->where('cash_shift_id', $openShift->id)
+                        ->orWhere(function ($q2) use ($openShift): void {
+                            $q2->whereNull('cash_shift_id')
+                                ->where('paid_at', '>=', $openShift->opened_at);
+                        });
+                });
+
+            $shiftSalesCount = (clone $salesBaseQuery)->count();
+
+            $filteredSalesQuery = (clone $salesBaseQuery)
+                ->with('user:id,name');
+
+            if ($this->salesMethodFilter !== 'all') {
+                $method = $this->salesMethodFilter;
+                $filteredSalesQuery->where(function ($q) use ($method): void {
+                    $q->where('payment_method', $method);
+                    if ($method === 'Pago Mixto') {
+                        $q->orWhere('payment_method', 'mixto');
+                    } else {
+                        $q->orWhere(function ($q2) use ($method): void {
+                            $q2->whereIn('payment_method', ['Pago Mixto', 'mixto'])
+                                ->where('payment_details', 'like', "%{$method}%");
+                        });
+                    }
+                });
+            }
+
+            $searchTerm = ltrim(trim($this->salesSearch), '#');
+            if ($searchTerm !== '') {
+                $filteredSalesQuery->where(function ($q) use ($searchTerm): void {
+                    $q->where('reference', 'like', "%{$searchTerm}%")
+                        ->orWhere('table_name', 'like', "%{$searchTerm}%")
+                        ->orWhere('payment_details', 'like', "%{$searchTerm}%");
+
+                    if (ctype_digit($searchTerm)) {
+                        $q->orWhere('id', (int) $searchTerm);
+                    }
+                });
+            }
+
+            $shiftSales = $filteredSalesQuery
+                ->latest('paid_at')
+                ->latest('id')
+                ->limit(100)
+                ->get();
+
+            // Solo calcular y exponer totales financieros acumulados si el usuario es administrador (Arqueo Ciego)
             if ($isAdmin) {
                 $liveTotals = $service->calculateShiftTotals($openShift);
             }
@@ -259,7 +337,12 @@ class CashRegisterManager extends Component
 
         $receiptShift = ($isAdmin && $this->receiptShiftId)
             ? CashShift::query()
-                ->with(['openedBy:id,name', 'closedBy:id,name', 'movements.user:id,name'])
+                ->with([
+                    'openedBy:id,name',
+                    'closedBy:id,name',
+                    'movements.user:id,name',
+                    'orders' => fn ($q) => $q->where('status', 'paid')->whereNotNull('reference')->latest('paid_at'),
+                ])
                 ->find($this->receiptShiftId)
             : null;
 
@@ -269,6 +352,8 @@ class CashRegisterManager extends Component
             'openShift' => $openShift,
             'liveTotals' => $liveTotals,
             'shiftMovements' => $shiftMovements,
+            'shiftSales' => $shiftSales,
+            'shiftSalesCount' => $shiftSalesCount,
             'closedShifts' => $closedShifts,
             'receiptShift' => $receiptShift,
         ]);

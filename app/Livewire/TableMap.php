@@ -402,8 +402,27 @@ class TableMap extends Component
                 ->first()
             : null;
 
+        $splitOrders = $openOrders
+            ->filter(fn (Order $order) => $order->isSplitSubAccount())
+            ->map(function (Order $order) use ($currentUserId) {
+                $isLocked = $order->isLockedFor($currentUserId);
+                $pendingCount = (int) ($order->pending_items_count ?? 0);
+                $sentCount = (int) ($order->sent_items_count ?? 0);
+
+                return [
+                    'order' => $order,
+                    'is_locked' => $isLocked,
+                    'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
+                    'minutes_open' => max(0, (int) $order->created_at->diffInMinutes(now())),
+                    'pending_count' => $pendingCount,
+                    'sent_count' => $sentCount,
+                    'item_status' => $pendingCount > 0 ? 'pending' : ($sentCount > 0 ? 'kitchen' : 'empty'),
+                ];
+            })
+            ->values();
+
         $takeawayOrders = $openOrders
-            ->filter(fn (Order $order) => str_starts_with($order->table_name, 'Para Llevar'))
+            ->filter(fn (Order $order) => str_starts_with($order->table_name, 'Para Llevar') && ! $order->isSplitSubAccount())
             ->map(function (Order $order) use ($currentUserId) {
                 $isLocked = $order->isLockedFor($currentUserId);
                 $pendingCount = (int) ($order->pending_items_count ?? 0);
@@ -426,6 +445,7 @@ class TableMap extends Component
         return view('livewire.table-map', [
             'settings' => $settings,
             'tables' => $tables,
+            'splitOrders' => $splitOrders,
             'takeawayOrders' => $takeawayOrders,
             'inspectingPaidOrder' => $inspectingPaidOrder,
             'occupiedCount' => $occupiedCount,

@@ -118,6 +118,7 @@ class PosWorkflowTest extends TestCase
 
         $component->call('openCheckoutModal')
             ->set('paymentMethod', 'Nequi')
+            ->set('paymentReference', '123456')
             ->call('confirmPayment')
             ->assertSet('showReceiptModal', true)
             ->assertDispatched('inventory-updated');
@@ -585,5 +586,269 @@ class PosWorkflowTest extends TestCase
             ->assertViewHas('occupiedCount', 0);
 
         $this->assertNotNull($order->fresh()->table_released_at);
+    }
+
+    public function test_digital_payment_requires_six_digit_reference_while_cash_does_not(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+        $gaseosa = Product::where('name', 'Gaseosa 400ml')->firstOrFail();
+
+        app(CashShiftService::class)->openShift($admin->id, 100000);
+
+        // 1. Orden con pago digital Nequi: sin referencia o <6 dígitos debe fallar; con 482910 aprueba
+        $digitalOrder = Order::create([
+            'table_name' => 'Mesa 6',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        $component = Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $digitalOrder])
+            ->call('selectProduct', $papas->id)
+            ->call('openCheckoutModal')
+            ->set('paymentMethod', 'Nequi')
+            ->set('paymentReference', '')
+            ->call('confirmPayment')
+            ->assertHasErrors(['paymentReference'])
+            ->assertSet('showReceiptModal', false)
+            ->set('paymentReference', '12345')
+            ->call('confirmPayment')
+            ->assertHasErrors(['paymentReference'])
+            ->assertSet('showReceiptModal', false);
+
+        $this->assertSame('open', $digitalOrder->fresh()->status);
+
+        $component->set('paymentReference', '482910')
+            ->call('confirmPayment')
+            ->assertHasNoErrors()
+            ->assertSet('showReceiptModal', true)
+            ->assertSee('Ref: #482910');
+
+        $digitalOrder->refresh();
+        $this->assertSame('paid', $digitalOrder->status);
+        $this->assertSame('482910', $digitalOrder->reference);
+
+        // Verificar trazabilidad de la referencia en /caja para el admin
+        $this->actingAs($admin)
+            ->get(route('cash.register'))
+            ->assertOk()
+            ->assertSee('Ref: #482910');
+
+        // 2. Orden en Efectivo: aprueba sin referencia (reference = null)
+        $cashOrder = Order::create([
+            'table_name' => 'Mesa 7',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $cashOrder])
+            ->call('selectProduct', $gaseosa->id)
+            ->call('openCheckoutModal')
+            ->set('paymentMethod', 'Efectivo')
+            ->set('cashReceived', '5000')
+            ->call('confirmPayment')
+            ->assertHasNoErrors()
+            ->assertSet('showReceiptModal', true);
+
+        $cashOrder->refresh();
+        $this->assertSame('paid', $cashOrder->status);
+        $this->assertNull($cashOrder->reference);
+
+        // 3. Pago Mixto (Efectivo + Daviplata): exige 6 dígitos solo para la parte digital
+        $mixedOrder = Order::create([
+            'table_name' => 'Mesa 8',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $mixedOrder])
+            ->call('selectProduct', $papas->id)
+            ->call('openCheckoutModal')
+            ->set('paymentMethod', 'Pago Mixto')
+            ->set('mixedMethod1', 'Efectivo')
+            ->set('mixedAmount1', '3000')
+            ->set('mixedMethod2', 'Daviplata')
+            ->set('mixedAmount2', '4000')
+            ->set('mixedReference2', '999')
+            ->call('confirmPayment')
+            ->assertHasErrors(['mixedReference2'])
+            ->assertSet('showReceiptModal', false)
+            ->set('mixedReference2', '774411')
+            ->call('confirmPayment')
+            ->assertHasNoErrors()
+            ->assertSet('showReceiptModal', true);
+
+        $mixedOrder->refresh();
+        $this->assertSame('paid', $mixedOrder->status);
+        $this->assertSame('774411', $mixedOrder->reference);
+    }
+
+    public function test_transfer_table_moves_to_free_table_and_blocks_occupied_or_paid_unreleased_tables(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+
+        // Orden principal abierta en Mesa 1
+        $order = Order::create([
+            'table_name' => 'Mesa 1',
+            'status' => 'open',
+            'subtotal' => 7000,
+            'total' => 7000,
+            'user_id' => $admin->id,
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $papas->id,
+            'quantity' => 1,
+            'unit_price' => 7000,
+            'modifiers_price' => 0,
+            'line_total' => 7000,
+            'status' => 'pending',
+            'inventory_deducted' => false,
+        ]);
+
+        // Mesa 2 ocupada con orden abierta activa
+        $occupiedOrder = Order::create([
+            'table_name' => 'Mesa 2',
+            'status' => 'open',
+            'subtotal' => 7000,
+            'total' => 7000,
+            'user_id' => $admin->id,
+        ]);
+        OrderItem::create([
+            'order_id' => $occupiedOrder->id,
+            'product_id' => $papas->id,
+            'quantity' => 1,
+            'unit_price' => 7000,
+            'modifiers_price' => 0,
+            'line_total' => 7000,
+            'status' => 'pending',
+            'inventory_deducted' => false,
+        ]);
+
+        // Mesa 3 pagada sin liberar (table_released_at = null)
+        Order::create([
+            'table_name' => 'Mesa 3',
+            'status' => 'paid',
+            'subtotal' => 7000,
+            'total' => 7000,
+            'payment_method' => 'Efectivo',
+            'inventory_deducted' => true,
+            'user_id' => $admin->id,
+            'paid_at' => now(),
+            'table_released_at' => null,
+        ]);
+
+        $component = Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('openTransferModal')
+            ->assertSet('showTransferModal', true)
+            // Intentar mover a Mesa 2 (ocupada abierta) -> rechazado
+            ->call('transferTable', 2)
+            ->assertSet('showTransferModal', true)
+            ->assertSee('Mesa 2 está ocupada o pendiente por liberar');
+
+        $this->assertSame('Mesa 1', $order->fresh()->table_name);
+
+        // Intentar mover a Mesa 3 (pagada sin liberar) -> rechazado
+        $component->call('transferTable', 3)
+            ->assertSet('showTransferModal', true)
+            ->assertSee('Mesa 3 está ocupada o pendiente por liberar');
+
+        $this->assertSame('Mesa 1', $order->fresh()->table_name);
+
+        // Mover a Mesa 5 (libre) -> éxito y permanece en /pos/{order}
+        $component->call('transferTable', 5)
+            ->assertNoRedirect()
+            ->assertSet('showTransferModal', false)
+            ->assertSee('Pedido movido a Mesa 5.');
+
+        $this->assertSame('Mesa 5', $order->fresh()->table_name);
+    }
+
+    public function test_split_order_divides_items_and_totals_accurately_without_touching_inventory(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $gaseosa = Product::where('name', 'Gaseosa 400ml')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+        $gaseosaIng = Ingredient::where('name', 'Gaseosa 400ml')->firstOrFail();
+        $papasIng = Ingredient::where('name', 'Papas a la Francesa')->firstOrFail();
+
+        $order = Order::create([
+            'table_name' => 'Mesa 4',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        // Agregar 3 Gaseosas ($4.500 c/u = $13.500) + 1 Papas ($7.000) y enviar a cocina (descuenta stock 1 vez)
+        $component = Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $order])
+            ->call('selectProduct', $gaseosa->id)
+            ->call('selectProduct', $gaseosa->id)
+            ->call('selectProduct', $gaseosa->id)
+            ->call('selectProduct', $papas->id)
+            ->call('sendToKitchen')
+            ->call('closeKitchenModal');
+
+        // Stock exacto tras mandar a cocina: 24 - 3 = 21 gaseosas, 3000 - 200 = 2800g papas
+        $this->assertEquals(21.0, (float) $gaseosaIng->fresh()->current_stock);
+        $this->assertEquals(2800.0, (float) $papasIng->fresh()->current_stock);
+        $movementsBeforeSplit = InventoryMovement::count();
+
+        $gaseosaItem = OrderItem::where('order_id', $order->id)->where('product_id', $gaseosa->id)->firstOrFail();
+        $papasItem = OrderItem::where('order_id', $order->id)->where('product_id', $papas->id)->firstOrFail();
+
+        // Abrir modal de división, intentar separar 0 ítems (error), luego separar 1 de 3 gaseosas + 1 papas ($11.500)
+        $component->call('openSplitModal')
+            ->assertSet('showSplitModal', true)
+            ->call('splitOrder')
+            ->assertSee('Selecciona al menos 1 ítem')
+            ->call('incrementSplitItem', $gaseosaItem->id)
+            ->call('incrementSplitItem', $papasItem->id)
+            ->call('splitOrder');
+
+        $splitOrder = Order::query()
+            ->where('id', '!=', $order->id)
+            ->where('table_name', 'Mesa 4 (Cuenta 2)')
+            ->firstOrFail();
+
+        $component->assertRedirect(route('pos.terminal', ['order' => $splitOrder->id]));
+
+        // Totales exactos en ambas cuentas:
+        // Original (Mesa 4): quedan 2 gaseosas = $9.000
+        // Nueva (Mesa 4 (Cuenta 2)): 1 gaseosa + 1 papas = $11.500
+        $order->refresh();
+        $splitOrder->refresh();
+        $this->assertEquals(9000.0, (float) $order->total);
+        $this->assertEquals(11500.0, (float) $splitOrder->total);
+        $this->assertSame('open', $order->status);
+        $this->assertSame('open', $splitOrder->status);
+
+        // REGLA CRÍTICA: el stock y la cantidad de movimientos de inventario NO cambiaron
+        $this->assertEquals(21.0, (float) $gaseosaIng->fresh()->current_stock);
+        $this->assertEquals(2800.0, (float) $papasIng->fresh()->current_stock);
+        $this->assertSame($movementsBeforeSplit, InventoryMovement::count());
+
+        // Los ítems movidos conservan status = 'sent' e inventory_deducted = true (no disparan nueva cocina ni doble descuento)
+        $splitItems = $splitOrder->items()->get();
+        $this->assertCount(2, $splitItems);
+        $this->assertTrue($splitItems->every(fn (OrderItem $i) => $i->status === 'sent' && $i->inventory_deducted === true));
+
+        // TableMap renderiza limpiamente la mesa principal y la cuenta dividida
+        Livewire::actingAs($admin)
+            ->test(TableMap::class)
+            ->assertSee('Mesa 4')
+            ->assertSee('Mesa 4 (Cuenta 2)');
     }
 }

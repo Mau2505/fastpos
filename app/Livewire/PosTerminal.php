@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\BusinessSetting;
 use App\Models\Category;
 use App\Models\Ingredient;
+use App\Models\InventoryMovement;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
@@ -98,10 +99,30 @@ class PosTerminal extends Component
 
     public string $mixedAmount2 = '';
 
+    // Referencias obligatorias de 6 dígitos para pagos digitales (Nequi, Daviplata, Datáfono)
+    public string $paymentReference = '';
+
+    public string $mixedReference1 = '';
+
+    public string $mixedReference2 = '';
+
     public ?string $checkoutError = null;
 
     // Mantener mesa ocupada tras cobrar (ej. cliente pagó al pedir y sigue esperando/comiendo)
     public bool $keepTableOccupied = false;
+
+    // Estado del modal de Cambio de Mesa (Table Transfer)
+    public bool $showTransferModal = false;
+
+    public ?string $transferError = null;
+
+    // Estado del modal de División de Cuenta (Split Bill)
+    public bool $showSplitModal = false;
+
+    /** @var array<int, int> */
+    public array $splitQuantities = [];
+
+    public ?string $splitError = null;
 
     // Estado del comprobante / recibo tras cobrar
     public bool $showReceiptModal = false;
@@ -136,6 +157,10 @@ class PosTerminal extends Component
         $this->initialMobileTicketOpen = $this->order->items()
             ->whereIn('status', ['pending', 'sent'])
             ->exists();
+
+        if (session()->has('pos_notice')) {
+            $this->statusNotice = (string) session('pos_notice');
+        }
 
         if ($this->order->status === 'paid') {
             $this->showReceiptModal = true;
@@ -688,15 +713,20 @@ class PosTerminal extends Component
         $this->order->refresh();
 
         $this->checkoutError = null;
+        $this->resetValidation();
         $this->paymentMethod = 'Efectivo';
+        $this->paymentReference = '';
+        $this->mixedReference1 = '';
+        $this->mixedReference2 = '';
         $this->cashReceived = (string) (int) round((float) $this->order->total);
         $this->mixedMethod1 = 'Efectivo';
         $this->mixedAmount1 = (string) (int) round((float) $this->order->total / 2);
         $this->mixedMethod2 = 'Nequi';
         $this->mixedAmount2 = (string) ((int) round((float) $this->order->total) - (int) round((float) $this->order->total / 2));
 
-        // Pre-activar si es mesa (no Para Llevar) y aún hay ítems en cocina sin marcar listos
+        // Pre-activar si es mesa principal (no Para Llevar ni subcuenta dividida) y aún hay ítems en cocina sin marcar listos
         $this->keepTableOccupied = ! $this->order->isTakeaway()
+            && ! $this->order->isSplitSubAccount()
             && $this->order->items()
                 ->where('status', 'sent')
                 ->whereIn('kitchen_status', ['queued', 'preparing'])
@@ -709,6 +739,15 @@ class PosTerminal extends Component
     {
         $this->showCheckoutModal = false;
         $this->checkoutError = null;
+        $this->paymentReference = '';
+        $this->mixedReference1 = '';
+        $this->mixedReference2 = '';
+        $this->resetValidation();
+    }
+
+    protected function isDigitalPaymentMethod(string $method): bool
+    {
+        return mb_strtolower(trim($method)) !== 'efectivo';
     }
 
     public function confirmPayment(InventoryDeductionService $deductionService, CashShiftService $cashShiftService): void
@@ -732,6 +771,9 @@ class PosTerminal extends Component
             return;
         }
 
+        $this->checkoutError = null;
+        $this->resetValidation();
+
         $this->order->recalculateTotals();
         $total = (float) $this->order->total;
 
@@ -746,6 +788,7 @@ class PosTerminal extends Component
         }
 
         $paymentDetails = [];
+        $orderReference = null;
 
         if ($this->paymentMethod === 'Efectivo') {
             $received = (float) ($this->cashReceived !== '' ? $this->cashReceived : $total);
@@ -774,28 +817,68 @@ class PosTerminal extends Component
                 return;
             }
 
+            $ref1 = null;
+            if ($this->isDigitalPaymentMethod($this->mixedMethod1)) {
+                $candidate1 = trim($this->mixedReference1);
+                if (! preg_match('/^\d{6}$/', $candidate1)) {
+                    $msg = "Ingresa los últimos 6 dígitos numéricos del comprobante para {$this->mixedMethod1}.";
+                    $this->addError('mixedReference1', $msg);
+                    $this->checkoutError = $msg;
+
+                    return;
+                }
+                $ref1 = $candidate1;
+            }
+
+            $ref2 = null;
+            if ($this->isDigitalPaymentMethod($this->mixedMethod2)) {
+                $candidate2 = trim($this->mixedReference2);
+                if (! preg_match('/^\d{6}$/', $candidate2)) {
+                    $msg = "Ingresa los últimos 6 dígitos numéricos del comprobante para {$this->mixedMethod2}.";
+                    $this->addError('mixedReference2', $msg);
+                    $this->checkoutError = $msg;
+
+                    return;
+                }
+                $ref2 = $candidate2;
+            }
+
+            $refs = array_values(array_filter([$ref1, $ref2]));
+            $orderReference = empty($refs) ? null : implode('/', $refs);
+
             $paymentDetails = [
                 'splits' => [
-                    ['method' => $this->mixedMethod1, 'amount' => $amt1],
-                    ['method' => $this->mixedMethod2, 'amount' => $amt2],
+                    ['method' => $this->mixedMethod1, 'amount' => $amt1, 'reference' => $ref1],
+                    ['method' => $this->mixedMethod2, 'amount' => $amt2, 'reference' => $ref2],
                 ],
                 'change' => round(($amt1 + $amt2) - $total, 2),
             ];
         } else {
+            $candidate = trim($this->paymentReference);
+            if (! preg_match('/^\d{6}$/', $candidate)) {
+                $msg = "Ingresa los últimos 6 dígitos numéricos del comprobante de {$this->paymentMethod}.";
+                $this->addError('paymentReference', $msg);
+                $this->checkoutError = $msg;
+
+                return;
+            }
+
+            $orderReference = $candidate;
             $paymentDetails = [
                 'method' => $this->paymentMethod,
                 'amount' => $total,
+                'reference' => $orderReference,
             ];
         }
 
-        DB::transaction(function () use ($deductionService, $paymentDetails, $openShift): void {
+        DB::transaction(function () use ($deductionService, $paymentDetails, $openShift, $orderReference): void {
             // 1. Red de seguridad: si aún quedan ítems pendientes, descontar inventario automáticamente
             if ($this->order->items()->where('status', 'pending')->exists()) {
                 $deductionService->sendPendingItemsToKitchen($this->order);
             }
 
             // 2. Marcar orden como pagada y amarrar al turno de caja abierto
-            $tableReleasedAt = ($this->order->isTakeaway() || ! $this->keepTableOccupied)
+            $tableReleasedAt = ($this->order->isTakeaway() || $this->order->isSplitSubAccount() || ! $this->keepTableOccupied)
                 ? now()
                 : null;
 
@@ -803,6 +886,7 @@ class PosTerminal extends Component
                 'status' => 'paid',
                 'cash_shift_id' => $openShift->id,
                 'payment_method' => $this->paymentMethod,
+                'reference' => $orderReference,
                 'payment_details' => $paymentDetails,
                 'inventory_deducted' => true,
                 'paid_at' => now(),
@@ -818,6 +902,310 @@ class PosTerminal extends Component
         $this->showReceiptModal = true;
 
         $this->dispatch('inventory-updated');
+    }
+
+    /**
+     * Retorna los números de mesa actualmente Libres (sin orden abierta activa ni pagada sin liberar).
+     *
+     * @return array<int, int>
+     */
+    protected function getAvailableTableNumbers(int $totalTables): array
+    {
+        $expirationThreshold = now()->subMinutes(Order::LOCK_TTL_MINUTES);
+
+        $occupiedOpenNames = Order::query()
+            ->where('status', 'open')
+            ->where(function ($q) use ($expirationThreshold): void {
+                $q->whereHas('items', fn ($iq) => $iq->whereIn('status', ['pending', 'sent']))
+                    ->orWhere('locked_at', '>', $expirationThreshold);
+            })
+            ->pluck('table_name')
+            ->all();
+
+        $paidUnreleasedNames = Order::query()
+            ->where('status', 'paid')
+            ->whereNull('table_released_at')
+            ->pluck('table_name')
+            ->all();
+
+        $busyNames = array_flip(array_merge($occupiedOpenNames, $paidUnreleasedNames, [$this->order->table_name]));
+
+        $free = [];
+        for ($i = 1; $i <= $totalTables; $i++) {
+            if (! isset($busyNames["Mesa {$i}"])) {
+                $free[] = $i;
+            }
+        }
+
+        return $free;
+    }
+
+    public function openTransferModal(): void
+    {
+        if ($this->order->status !== 'open' || $this->order->isTakeaway() || $this->order->isSplitSubAccount()) {
+            return;
+        }
+
+        $this->transferError = null;
+        $this->showTransferModal = true;
+    }
+
+    public function closeTransferModal(): void
+    {
+        $this->showTransferModal = false;
+        $this->transferError = null;
+    }
+
+    public function transferTable(int $newTableNumber): void
+    {
+        if ($this->order->status !== 'open' || $this->order->isTakeaway() || $this->order->isSplitSubAccount()) {
+            return;
+        }
+
+        $settings = BusinessSetting::current();
+        if ($newTableNumber < 1 || $newTableNumber > (int) $settings->total_tables) {
+            $this->transferError = 'La mesa seleccionada no existe.';
+
+            return;
+        }
+
+        $targetTableName = "Mesa {$newTableNumber}";
+        if ($targetTableName === $this->order->table_name) {
+            $this->closeTransferModal();
+
+            return;
+        }
+
+        $moved = DB::transaction(function () use ($targetTableName): bool {
+            $expirationThreshold = now()->subMinutes(Order::LOCK_TTL_MINUTES);
+
+            $hasOpenOrder = Order::query()
+                ->where('table_name', $targetTableName)
+                ->where('status', 'open')
+                ->where('id', '!=', $this->order->id)
+                ->where(function ($q) use ($expirationThreshold): void {
+                    $q->whereHas('items', fn ($iq) => $iq->whereIn('status', ['pending', 'sent']))
+                        ->orWhere('locked_at', '>', $expirationThreshold);
+                })
+                ->lockForUpdate()
+                ->exists();
+
+            $hasPaidUnreleased = Order::query()
+                ->where('table_name', $targetTableName)
+                ->where('status', 'paid')
+                ->whereNull('table_released_at')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($hasOpenOrder || $hasPaidUnreleased) {
+                return false;
+            }
+
+            $this->order->forceFill([
+                'table_name' => $targetTableName,
+            ])->save();
+
+            return true;
+        });
+
+        if (! $moved) {
+            $this->transferError = "{$targetTableName} está ocupada o pendiente por liberar. Elige otra mesa libre.";
+
+            return;
+        }
+
+        $this->order->refresh();
+        $this->showTransferModal = false;
+        $this->transferError = null;
+        $this->statusNotice = "Pedido movido a {$targetTableName}.";
+    }
+
+    public function openSplitModal(): void
+    {
+        if ($this->order->status !== 'open') {
+            return;
+        }
+
+        $activeItems = $this->order->items()
+            ->whereIn('status', ['pending', 'sent'])
+            ->get();
+
+        if ((int) $activeItems->sum('quantity') < 2) {
+            $this->statusNotice = 'Necesitas al menos 2 unidades activas para dividir la cuenta.';
+
+            return;
+        }
+
+        $this->splitQuantities = $activeItems
+            ->mapWithKeys(fn (OrderItem $item): array => [$item->id => 0])
+            ->all();
+
+        $this->splitError = null;
+        $this->showSplitModal = true;
+    }
+
+    public function closeSplitModal(): void
+    {
+        $this->showSplitModal = false;
+        $this->splitQuantities = [];
+        $this->splitError = null;
+    }
+
+    public function incrementSplitItem(int $itemId): void
+    {
+        $item = $this->order->items()
+            ->whereIn('status', ['pending', 'sent'])
+            ->find($itemId);
+
+        if (! $item) {
+            return;
+        }
+
+        $current = (int) ($this->splitQuantities[$itemId] ?? 0);
+        if ($current < (int) $item->quantity) {
+            $this->splitQuantities[$itemId] = $current + 1;
+            $this->splitError = null;
+        }
+    }
+
+    public function decrementSplitItem(int $itemId): void
+    {
+        $current = (int) ($this->splitQuantities[$itemId] ?? 0);
+        if ($current > 0) {
+            $this->splitQuantities[$itemId] = $current - 1;
+            $this->splitError = null;
+        }
+    }
+
+    public function splitOrder()
+    {
+        if ($this->order->status !== 'open') {
+            return null;
+        }
+
+        $activeItems = $this->order->items()
+            ->with('modifiers')
+            ->whereIn('status', ['pending', 'sent'])
+            ->get();
+
+        $totalUnits = (int) $activeItems->sum('quantity');
+        $selectedUnits = 0;
+        $plan = [];
+
+        foreach ($activeItems as $item) {
+            $moveQty = max(0, min((int) $item->quantity, (int) ($this->splitQuantities[$item->id] ?? 0)));
+            if ($moveQty > 0) {
+                $selectedUnits += $moveQty;
+                $plan[] = ['item' => $item, 'move_qty' => $moveQty];
+            }
+        }
+
+        if ($selectedUnits <= 0) {
+            $this->splitError = 'Selecciona al menos 1 ítem para separar a la nueva cuenta.';
+
+            return null;
+        }
+
+        if ($selectedUnits >= $totalUnits) {
+            $this->splitError = 'Debe quedar al menos 1 ítem en la cuenta original.';
+
+            return null;
+        }
+
+        $currentUserId = Auth::id();
+
+        /** @var Order $newOrder */
+        $newOrder = DB::transaction(function () use ($plan, $currentUserId): Order {
+            $baseName = $this->order->baseTableName();
+
+            $existingSubNames = Order::query()
+                ->where('status', 'open')
+                ->where('table_name', 'like', "{$baseName} (Cuenta %)")
+                ->pluck('table_name')
+                ->all();
+
+            $accountNumber = 2;
+            while (in_array("{$baseName} (Cuenta {$accountNumber})", $existingSubNames, true)) {
+                $accountNumber++;
+            }
+
+            $createdOrder = Order::create([
+                'table_name' => "{$baseName} (Cuenta {$accountNumber})",
+                'status' => 'open',
+                'subtotal' => 0,
+                'total' => 0,
+                'inventory_deducted' => false,
+                'user_id' => $currentUserId,
+            ]);
+
+            foreach ($plan as $entry) {
+                /** @var OrderItem $item */
+                $item = $entry['item'];
+                $moveQty = (int) $entry['move_qty'];
+                $unitEffectivePrice = (float) $item->unit_price + (float) $item->modifiers_price;
+
+                if ($moveQty >= (int) $item->quantity) {
+                    // Movimiento completo del OrderItem: NO toca inventario ni dispara cocina
+                    $item->forceFill([
+                        'order_id' => $createdOrder->id,
+                    ])->save();
+
+                    InventoryMovement::query()
+                        ->where('order_item_id', $item->id)
+                        ->update(['order_id' => $createdOrder->id]);
+                } else {
+                    // Movimiento parcial: descontar cantidad en original y clonar exacto en la nueva orden
+                    $remainingQty = (int) $item->quantity - $moveQty;
+                    $item->forceFill([
+                        'quantity' => $remainingQty,
+                        'line_total' => round($unitEffectivePrice * $remainingQty, 2),
+                    ])->save();
+
+                    $clonedItem = OrderItem::create([
+                        'order_id' => $createdOrder->id,
+                        'product_id' => $item->product_id,
+                        'quantity' => $moveQty,
+                        'unit_price' => $item->unit_price,
+                        'modifiers_price' => $item->modifiers_price,
+                        'line_total' => round($unitEffectivePrice * $moveQty, 2),
+                        'notes' => $item->notes,
+                        'sent_to_kitchen' => $item->sent_to_kitchen,
+                        'status' => $item->status,
+                        'kitchen_status' => $item->kitchen_status,
+                        'sent_to_kitchen_at' => $item->sent_to_kitchen_at,
+                        'kitchen_ready_at' => $item->kitchen_ready_at,
+                        'inventory_deducted' => $item->inventory_deducted,
+                        'unit_cost_snapshot' => $item->unit_cost_snapshot,
+                    ]);
+
+                    foreach ($item->modifiers as $mod) {
+                        OrderItemModifier::create([
+                            'order_item_id' => $clonedItem->id,
+                            'type' => $mod->type,
+                            'original_ingredient_id' => $mod->original_ingredient_id,
+                            'replacement_ingredient_id' => $mod->replacement_ingredient_id,
+                            'quantity' => $mod->quantity,
+                            'extra_price' => $mod->extra_price,
+                        ]);
+                    }
+                }
+            }
+
+            $this->order->recalculateTotals();
+            $createdOrder->recalculateTotals();
+
+            $this->order->releaseLock($currentUserId);
+            if ($currentUserId) {
+                $createdOrder->acquireLock($currentUserId);
+            }
+
+            return $createdOrder;
+        });
+
+        $this->closeSplitModal();
+        session()->flash('pos_notice', 'Cuenta dividida lista para cobrar.');
+
+        return $this->redirectRoute('pos.terminal', ['order' => $newOrder->id], navigate: true);
     }
 
     public function backToTables()
@@ -903,7 +1291,25 @@ class PosTerminal extends Component
             || $this->showCancelOrderModal
             || $this->showCheckoutModal
             || $this->showKitchenModal
-            || $this->showReceiptModal;
+            || $this->showReceiptModal
+            || $this->showTransferModal
+            || $this->showSplitModal;
+
+        $availableTables = $this->showTransferModal
+            ? $this->getAvailableTableNumbers((int) $settings->total_tables)
+            : [];
+
+        $totalActiveUnits = (int) $activeItems->sum('quantity');
+        $splitSelectedUnits = 0;
+        $splitSelectedTotal = 0.0;
+        if ($this->showSplitModal) {
+            foreach ($activeItems as $aItem) {
+                $qty = max(0, min((int) $aItem->quantity, (int) ($this->splitQuantities[$aItem->id] ?? 0)));
+                $splitSelectedUnits += $qty;
+                $splitSelectedTotal += ((float) $aItem->unit_price + (float) $aItem->modifiers_price) * $qty;
+            }
+        }
+        $splitRemainingTotal = max(0.0, (float) $order->total - $splitSelectedTotal);
 
         $cancelItem = $this->cancelItemId
             ? $order->items->firstWhere('id', $this->cancelItemId)
@@ -955,6 +1361,13 @@ class PosTerminal extends Component
             'extras' => $extras,
             'substitutionGroups' => $substitutionGroups,
             'modalEstimatedTotal' => $modalEstimatedUnitPrice * max(1, (int) $this->modalQuantity),
+            'availableTables' => $availableTables,
+            'totalActiveUnits' => $totalActiveUnits,
+            'splitSelectedUnits' => $splitSelectedUnits,
+            'splitSelectedTotal' => $splitSelectedTotal,
+            'splitRemainingTotal' => $splitRemainingTotal,
+            'canTransferTable' => $order->status === 'open' && ! $order->isTakeaway() && ! $order->isSplitSubAccount(),
+            'canSplitOrder' => $order->status === 'open' && $totalActiveUnits >= 2,
         ]);
     }
 }

@@ -196,4 +196,79 @@ class CashShiftTest extends TestCase
             ->assertSee('Historial de Turnos y Auditoría de Arqueos')
             ->assertSee("Turno #{$shift->id}");
     }
+
+    public function test_shift_sales_tab_lists_digital_reference_filters_by_reference_and_separates_expenses(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+        $papas = Product::where('name', 'Porción de Papas')->firstOrFail();
+        $gaseosa = Product::where('name', 'Gaseosa 400ml')->firstOrFail();
+
+        $shift = app(CashShiftService::class)->openShift($admin->id, 100000);
+
+        // Venta 1: Nequi con referencia 482910 en Mesa 2
+        $nequiOrder = Order::create([
+            'table_name' => 'Mesa 2',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $nequiOrder])
+            ->call('selectProduct', $papas->id)
+            ->call('openCheckoutModal')
+            ->set('paymentMethod', 'Nequi')
+            ->set('paymentReference', '482910')
+            ->call('confirmPayment')
+            ->assertSet('showReceiptModal', true);
+
+        // Venta 2: Efectivo en Mesa 6 (sin referencia)
+        $cashOrder = Order::create([
+            'table_name' => 'Mesa 6',
+            'status' => 'open',
+            'subtotal' => 0,
+            'total' => 0,
+            'user_id' => $admin->id,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test(PosTerminal::class, ['order' => $cashOrder])
+            ->call('selectProduct', $gaseosa->id)
+            ->call('openCheckoutModal')
+            ->set('paymentMethod', 'Efectivo')
+            ->set('cashReceived', '5000')
+            ->call('confirmPayment')
+            ->assertSet('showReceiptModal', true);
+
+        // Salida menor de caja: Compra bolsas de hielo
+        app(CashShiftService::class)->registerMovement(
+            $shift,
+            $admin->id,
+            'outflow',
+            6000,
+            'Compra bolsas de hielo'
+        );
+
+        // 1. Pestaña Ventas del Turno muestra ambas ventas y la referencia 482910, SIN mezclar salidas menores
+        $component = Livewire::actingAs($admin)
+            ->test(CashRegisterManager::class)
+            ->assertSet('activeTab', 'sales')
+            ->assertSee('Mesa 2')
+            ->assertSee('Ref: #482910')
+            ->assertSee('Mesa 6')
+            ->assertDontSee('Compra bolsas de hielo');
+
+        // 2. Filtro por referencia 482910 encuentra únicamente el pago Nequi
+        $component->set('salesSearch', '482910')
+            ->assertSee('Mesa 2')
+            ->assertSee('Ref: #482910')
+            ->assertDontSee('Mesa 6');
+
+        // 3. Pestaña Compras y Salidas muestra exclusivamente el egreso sin mezclar ventas
+        $component->call('setActiveTab', 'movements')
+            ->assertSet('activeTab', 'movements')
+            ->assertSee('Compra bolsas de hielo')
+            ->assertDontSee('Ref: #482910');
+    }
 }

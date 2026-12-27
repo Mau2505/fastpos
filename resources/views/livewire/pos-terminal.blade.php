@@ -716,30 +716,88 @@
                         </div>
                     @elseif ($paymentMethod === 'Pago Mixto')
                         <div class="space-y-3 bg-[#F6F4EF] dark:bg-[#121418] p-4 rounded-xl border border-stone-200 dark:border-stone-800">
-                            <div class="grid grid-cols-2 gap-2">
-                                <select wire:model="mixedMethod1" class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
-                                    <option value="Efectivo">Efectivo</option>
-                                    <option value="Nequi">Nequi</option>
-                                    <option value="Daviplata">Daviplata</option>
-                                    <option value="Datáfono">Datáfono</option>
-                                </select>
-                                <input type="number" wire:model="mixedAmount1" min="0" step="500" placeholder="Monto 1"
-                                       class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-mono font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                            <div class="space-y-2">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <select wire:model.live="mixedMethod1" class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                                        <option value="Efectivo">Efectivo</option>
+                                        <option value="Nequi">Nequi</option>
+                                        <option value="Daviplata">Daviplata</option>
+                                        <option value="Datáfono">Datáfono</option>
+                                    </select>
+                                    <input type="number" wire:model="mixedAmount1" min="0" step="500" placeholder="Monto 1"
+                                           class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-mono font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                                </div>
+                                @if ($mixedMethod1 !== 'Efectivo')
+                                    <div class="space-y-1">
+                                        <label class="block text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                                            Últimos 6 dígitos de referencia ({{ $mixedMethod1 }})
+                                        </label>
+                                        <input type="text"
+                                               inputmode="numeric"
+                                               maxlength="6"
+                                               wire:model="mixedReference1"
+                                               placeholder="000000"
+                                               class="w-full px-3.5 py-2 rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-[#181B20] text-stone-900 dark:text-white font-mono text-lg tracking-[0.25em] text-center font-bold focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                        @error('mixedReference1')
+                                            <p class="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                @endif
                             </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <select wire:model="mixedMethod2" class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
-                                    <option value="Nequi">Nequi</option>
-                                    <option value="Efectivo">Efectivo</option>
-                                    <option value="Daviplata">Daviplata</option>
-                                    <option value="Datáfono">Datáfono</option>
-                                </select>
-                                <input type="number" wire:model="mixedAmount2" min="0" step="500" placeholder="Monto 2"
-                                       class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-mono font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+
+                            <div class="space-y-2 pt-2 border-t border-stone-200/80 dark:border-stone-800">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <select wire:model.live="mixedMethod2" class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-xs font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                                        <option value="Nequi">Nequi</option>
+                                        <option value="Efectivo">Efectivo</option>
+                                        <option value="Daviplata">Daviplata</option>
+                                        <option value="Datáfono">Datáfono</option>
+                                    </select>
+                                    <input type="number" wire:model="mixedAmount2" min="0" step="500" placeholder="Monto 2"
+                                           class="px-3 py-2 rounded-lg border border-stone-300 dark:border-stone-700 text-sm font-mono font-bold bg-white dark:bg-[#181B20] text-stone-900 dark:text-stone-100">
+                                </div>
+                                @if ($mixedMethod2 !== 'Efectivo')
+                                    <div class="space-y-1">
+                                        <label class="block text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                                            Últimos 6 dígitos de referencia ({{ $mixedMethod2 }})
+                                        </label>
+                                        <input type="text"
+                                               inputmode="numeric"
+                                               maxlength="6"
+                                               wire:model="mixedReference2"
+                                               placeholder="000000"
+                                               class="w-full px-3.5 py-2 rounded-xl border border-sky-300 dark:border-sky-800 bg-white dark:bg-[#181B20] text-stone-900 dark:text-white font-mono text-lg tracking-[0.25em] text-center font-bold focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                        @error('mixedReference2')
+                                            <p class="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                @endif
                             </div>
+                        </div>
+                    @else
+                        {{-- Pago digital único: exige últimos 6 dígitos de comprobante --}}
+                        <div class="p-4 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 space-y-2">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
+                                Últimos 6 dígitos de referencia
+                            </label>
+                            <input type="text"
+                                   inputmode="numeric"
+                                   maxlength="6"
+                                   wire:model="paymentReference"
+                                   placeholder="000000"
+                                   autofocus
+                                   class="w-full px-4 py-3 rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-white font-mono text-lg tracking-[0.25em] text-center font-bold focus:outline-none focus:ring-2 focus:ring-orange-500">
+                            @error('paymentReference')
+                                <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold">{{ $message }}</p>
+                            @else
+                                <p class="text-[11px] text-sky-700/80 dark:text-sky-300/80">
+                                    Obligatorio para conciliar el pago de {{ $paymentMethod }} en cierre de caja.
+                                </p>
+                            @enderror
                         </div>
                     @endif
 
-                    @if (! $order->isTakeaway())
+                    @if (! $order->isTakeaway() && ! $order->isSplitSubAccount())
                         <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border transition cursor-pointer {{ $keepTableOccupied ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800' : 'bg-[#FAF9F6] dark:bg-[#121418] border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700' }}">
                             <div class="min-w-0">
                                 <div class="text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 leading-snug">
@@ -858,7 +916,12 @@
                     </span>
                     <div class="min-w-0">
                         <h2 class="text-base font-extrabold leading-tight">¡Pago Confirmado!</h2>
-                        <p class="text-xs text-emerald-50/90 truncate">{{ $order->table_name }} &middot; {{ $order->payment_method }} &middot; Listo para imprimir</p>
+                        <p class="text-xs text-emerald-50/90 truncate">
+                            {{ $order->table_name }} &middot; {{ $order->payment_method }}
+                            @if ($order->reference)
+                                &middot; Ref: #{{ $order->reference }}
+                            @endif
+                        </p>
                     </div>
                 </div>
 
@@ -911,6 +974,12 @@
                             <span>Método de pago:</span>
                             <span class="font-bold">{{ $order->payment_method }}</span>
                         </div>
+                        @if ($order->reference)
+                            <div class="flex justify-between">
+                                <span>Referencia:</span>
+                                <span class="font-bold">Ref: #{{ $order->reference }}</span>
+                            </div>
+                        @endif
                         @if (isset($order->payment_details['change']) && $order->payment_details['change'] > 0)
                             <div class="flex justify-between">
                                 <span>Cambio:</span>
@@ -932,6 +1001,180 @@
                             class="flex-1 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm cursor-pointer">
                         Volver a Mesas
                     </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 6: Cambiar de Mesa (Table Transfer) --}}
+    @if ($showTransferModal)
+        <div wire:key="pos-modal-transfer" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-orange-400">Traslado de Mesa</div>
+                        <h2 class="text-lg font-bold">Cambiar {{ $order->table_name }}</h2>
+                    </div>
+                    <button type="button" wire:click="closeTransferModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <p class="text-xs text-stone-500 dark:text-stone-400">
+                        Selecciona una mesa libre para mover esta cuenta y todos sus ítems sin afectar cocina ni inventario.
+                    </p>
+
+                    @if ($transferError)
+                        <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                            {{ $transferError }}
+                        </div>
+                    @endif
+
+                    @if (empty($availableTables))
+                        <div class="p-6 rounded-xl bg-[#FAF9F6] dark:bg-[#121418] border border-stone-200 dark:border-stone-800 text-center text-xs font-semibold text-stone-500 dark:text-stone-400">
+                            No hay otras mesas libres en este momento.
+                        </div>
+                    @else
+                        <div class="grid grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pos-scroll pr-0.5">
+                            @foreach ($availableTables as $tableNum)
+                                <button type="button"
+                                        wire:key="transfer-table-{{ $tableNum }}"
+                                        wire:click="transferTable({{ $tableNum }})"
+                                        class="p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-[#FAF9F6] dark:bg-[#121418] hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 active:scale-95 transition cursor-pointer flex flex-col items-center gap-1">
+                                    <span class="font-mono font-extrabold text-lg text-stone-900 dark:text-white leading-none">
+                                        {{ str_pad((string) $tableNum, 2, '0', STR_PAD_LEFT) }}
+                                    </span>
+                                    <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                        Mesa {{ $tableNum }}
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex justify-end">
+                    <button type="button" wire:click="closeTransferModal"
+                            class="px-4 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- MODAL 7: Dividir Cuenta por Ítems (Split Bill) --}}
+    @if ($showSplitModal)
+        <div wire:key="pos-modal-split" class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 backdrop-blur-xs p-4">
+            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between gap-3 shrink-0">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest text-orange-400">División de Cuenta</div>
+                        <h2 class="text-lg font-bold">✂️ Dividir {{ $order->table_name }}</h2>
+                    </div>
+                    <button type="button" wire:click="closeSplitModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="p-5 overflow-y-auto pos-scroll space-y-3 flex-1 min-h-0">
+                    <p class="text-xs text-stone-500 dark:text-stone-400">
+                        Elige qué ítems separar hacia una nueva cuenta independiente. El inventario y cocina permanecen intactos sin doble descuento.
+                    </p>
+
+                    @if ($splitError)
+                        <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                            {{ $splitError }}
+                        </div>
+                    @endif
+
+                    <div class="space-y-2">
+                        @foreach ($activeItems as $sItem)
+                            @php
+                                $selectedQty = (int) ($splitQuantities[$sItem->id] ?? 0);
+                                $unitEffective = (float) $sItem->unit_price + (float) $sItem->modifiers_price;
+                                $sEmoji = \App\Support\MenuIcon::for($sItem->product?->category?->name, $sItem->product?->name);
+                            @endphp
+                            <div wire:key="split-row-{{ $sItem->id }}"
+                                 class="p-3 rounded-xl border transition flex items-center justify-between gap-3 {{ $selectedQty > 0 ? 'bg-orange-50/70 dark:bg-orange-950/30 border-orange-300 dark:border-orange-700/70' : 'bg-[#FAF9F6] dark:bg-[#121418] border-stone-200 dark:border-stone-800' }}">
+                                <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                                    <span class="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-base shrink-0">
+                                        {{ $sEmoji }}
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-sm text-stone-900 dark:text-stone-100 leading-snug truncate">
+                                            {{ $sItem->product?->name }}
+                                        </div>
+                                        <div class="text-[11px] font-mono text-stone-500 dark:text-stone-400">
+                                            {{ $settings->formatMoney($unitEffective) }} c/u &middot; Disp: {{ $sItem->quantity }}
+                                        </div>
+                                        @if ($sItem->modifiers->isNotEmpty())
+                                            <div class="flex flex-wrap gap-1 mt-1">
+                                                @foreach ($sItem->modifiers as $mod)
+                                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300">
+                                                        @if ($mod->type === 'remove')
+                                                            SIN {{ $mod->originalIngredient?->name }}
+                                                        @elseif ($mod->type === 'swap')
+                                                            CAMBIO {{ $mod->replacementIngredient?->name }}
+                                                        @else
+                                                            + {{ $mod->replacementIngredient?->name }}
+                                                        @endif
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="shrink-0 flex items-center gap-2">
+                                    <button type="button"
+                                            wire:click="decrementSplitItem({{ $sItem->id }})"
+                                            @disabled($selectedQty <= 0)
+                                            class="w-8 h-8 rounded-lg bg-white dark:bg-[#181B20] border border-stone-300 dark:border-stone-700 font-bold text-stone-800 dark:text-stone-100 disabled:opacity-40 active:scale-95 transition cursor-pointer">&minus;</button>
+                                    <span class="w-7 text-center font-mono font-bold text-sm tabular-nums {{ $selectedQty > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-stone-500' }}">
+                                        {{ $selectedQty }}
+                                    </span>
+                                    <button type="button"
+                                            wire:click="incrementSplitItem({{ $sItem->id }})"
+                                            @disabled($selectedQty >= $sItem->quantity)
+                                            class="w-8 h-8 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-bold disabled:opacity-40 active:scale-95 transition cursor-pointer">+</button>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="px-6 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 space-y-3 shrink-0">
+                    <div class="grid grid-cols-2 gap-3 text-center">
+                        <div class="p-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/70">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-300">Nueva Cuenta ({{ $splitSelectedUnits }})</div>
+                            <div class="text-lg font-mono font-bold tabular-nums text-orange-600 dark:text-orange-400">
+                                {{ $settings->formatMoney($splitSelectedTotal) }}
+                            </div>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Restante en Mesa</div>
+                            <div class="text-lg font-mono font-bold tabular-nums text-stone-900 dark:text-stone-100">
+                                {{ $settings->formatMoney($splitRemainingTotal) }}
+                            </div>
+                        </div>
+                    </div>
+
+                    @if ($splitSelectedUnits >= $totalActiveUnits)
+                        <p class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 text-center">
+                            Debe quedar al menos 1 ítem en la cuenta original.
+                        </p>
+                    @endif
+
+                    <div class="flex items-center justify-end gap-2.5">
+                        <button type="button" wire:click="closeSplitModal"
+                                class="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 font-semibold text-sm cursor-pointer">
+                            Cancelar
+                        </button>
+                        <button type="button"
+                                wire:click="splitOrder"
+                                @disabled($splitSelectedUnits <= 0 || $splitSelectedUnits >= $totalActiveUnits)
+                                class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white font-bold text-sm shadow-sm transition cursor-pointer">
+                            Crear Cuenta Dividida &rarr;
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>

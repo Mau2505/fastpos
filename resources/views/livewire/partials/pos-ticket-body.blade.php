@@ -221,6 +221,28 @@
                     </button>
                 @endif
 
+                @if ($canTransferTable || $canSplitOrder)
+                    <div class="grid {{ ($canTransferTable && $canSplitOrder) ? 'grid-cols-2' : 'grid-cols-1' }} gap-2 pt-0.5">
+                        @if ($canTransferTable)
+                            <button type="button"
+                                    wire:click="openTransferModal"
+                                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                                <span>&#8644;</span>
+                                <span>Cambiar Mesa</span>
+                            </button>
+                        @endif
+
+                        @if ($canSplitOrder)
+                            <button type="button"
+                                    wire:click="openSplitModal"
+                                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                                <span>✂️</span>
+                                <span>Dividir Cuenta</span>
+                            </button>
+                        @endif
+                    </div>
+                @endif
+
                 @if ($pendingCount > 0 || $sentCount > 0)
                     <button type="button"
                             wire:click="openCancelOrderModal"
