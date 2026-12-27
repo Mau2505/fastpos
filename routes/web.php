@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DatabaseBackupController;
 use App\Livewire\BusinessSettingsManager;
 use App\Livewire\CashRegisterManager;
 use App\Livewire\InventoryDashboard;
@@ -8,6 +9,7 @@ use App\Livewire\MenuCatalog;
 use App\Livewire\MenuManager;
 use App\Livewire\PinLogin;
 use App\Livewire\PosTerminal;
+use App\Livewire\ReportsManager;
 use App\Livewire\TableMap;
 use App\Livewire\UserManager;
 use Illuminate\Http\Request;
@@ -34,4 +36,6 @@ Route::middleware(['pos.active'])->group(function (): void {
     Route::get('/menu', MenuManager::class)->name('menu.manager');
     Route::get('/usuarios', UserManager::class)->name('users.manager');
     Route::get('/configuracion', BusinessSettingsManager::class)->name('settings.manager');
+    Route::get('/reportes', ReportsManager::class)->name('reports.index');
+    Route::get('/reportes/backup', DatabaseBackupController::class)->name('reports.backup');
 });

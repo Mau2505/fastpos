@@ -8,7 +8,7 @@
         && \Illuminate\Support\Facades\Schema::hasTable('cash_shifts')
         && \App\Models\CashShift::query()->where('status', 'open')->exists();
 
-    $isManagementActive = request()->routeIs('inventory.*', 'menu.manager', 'users.*', 'settings.*');
+    $isManagementActive = request()->routeIs('inventory.*', 'menu.manager', 'users.*', 'settings.*', 'reports.*');
     $isPosTerminal = request()->routeIs('pos.terminal');
 
     $activePill = 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 font-semibold shadow-xs';
@@ -157,6 +157,14 @@
                                 <span>Inventario</span>
                             </a>
 
+                            <a href="{{ route('reports.index') }}" wire:navigate @click="open = false"
+                               class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition {{ request()->routeIs('reports.*') ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold' : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/5 font-medium' }}">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m3 6V7m3 10v-4m4 8H5a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2z" />
+                                </svg>
+                                <span>Reportes</span>
+                            </a>
+
                             <a href="{{ route('menu.manager') }}" wire:navigate @click="open = false"
                                class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition {{ request()->routeIs('menu.manager') ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400 font-semibold' : 'text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-white/5 font-medium' }}">
                                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
@@ -189,15 +197,8 @@
 
             {{-- Zona Derecha: Alertas, Modo Oscuro, Usuario y Bloquear --}}
             <div class="flex items-center gap-2 shrink-0">
-                @if ($isAdminUser)
-                    <a href="{{ route('inventory.dashboard') }}" wire:navigate
-                       title="Alertas de stock bajo"
-                       class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-stone-100/90 dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 hover:border-orange-500/40 transition whitespace-nowrap">
-                        <svg class="w-4 h-4 text-stone-500 dark:text-stone-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                        </svg>
-                        <livewire:alert-badge />
-                    </a>
+                @if ($canChargeUser)
+                    <livewire:alert-badge />
                 @endif
 
                 {{-- Toggle Modo Claro / Oscuro --}}
@@ -280,6 +281,10 @@
                         <a href="{{ route('inventory.dashboard') }}" wire:navigate @click="mobileMenuOpen = false"
                            class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('inventory.*') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
                             Inventario
+                        </a>
+                        <a href="{{ route('reports.index') }}" wire:navigate @click="mobileMenuOpen = false"
+                           class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('reports.*') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
+                            Reportes
                         </a>
                         <a href="{{ route('menu.manager') }}" wire:navigate @click="mobileMenuOpen = false"
                            class="flex items-center justify-center gap-2 px-3 py-3 rounded-xl text-sm font-semibold whitespace-nowrap transition {{ request()->routeIs('menu.manager') ? $activePill : 'bg-stone-100 dark:bg-[#181B20] text-stone-700 dark:text-stone-200 border border-stone-200/60 dark:border-stone-800' }}">
