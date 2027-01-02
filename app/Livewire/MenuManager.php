@@ -66,6 +66,9 @@ class MenuManager extends Component
 
     public string $ingExtraQuantity = '1';
 
+    /** @var array<int, int|string> Categorías donde aplica este ingrediente como extra */
+    public array $ingExtraCategoryIds = [];
+
     // --- Modal Categoría ---
     public bool $showCategoryModal = false;
 
@@ -235,7 +238,7 @@ class MenuManager extends Component
         $this->editingIngredientId = $ingredientId;
 
         if ($ingredientId) {
-            $ing = Ingredient::findOrFail($ingredientId);
+            $ing = Ingredient::with('extraCategories:id')->findOrFail($ingredientId);
             $this->ingName = $ing->name;
             $this->ingUnit = $ing->unit;
             $this->ingCurrentStock = (string) (float) $ing->current_stock;
@@ -245,6 +248,7 @@ class MenuManager extends Component
             $this->ingAllowAsExtra = (bool) $ing->allow_as_extra;
             $this->ingExtraPrice = (string) (float) $ing->extra_price;
             $this->ingExtraQuantity = (string) (float) $ing->extra_quantity;
+            $this->ingExtraCategoryIds = $ing->extraCategories->pluck('id')->map(fn ($id) => (string) $id)->all();
         } else {
             $this->ingName = '';
             $this->ingUnit = 'und';
@@ -255,6 +259,7 @@ class MenuManager extends Component
             $this->ingAllowAsExtra = false;
             $this->ingExtraPrice = '0';
             $this->ingExtraQuantity = '1';
+            $this->ingExtraCategoryIds = [];
         }
 
         $this->showIngredientModal = true;
@@ -278,6 +283,8 @@ class MenuManager extends Component
             'ingAllowAsExtra' => ['boolean'],
             'ingExtraPrice' => ['nullable', 'numeric', 'min:0'],
             'ingExtraQuantity' => ['nullable', 'numeric', 'gt:0'],
+            'ingExtraCategoryIds' => ['array'],
+            'ingExtraCategoryIds.*' => ['integer', 'exists:categories,id'],
         ];
 
         if (! $this->editingIngredientId) {
@@ -310,6 +317,18 @@ class MenuManager extends Component
         }
 
         $ing->fill($data)->save();
+
+        if ($ing->allow_as_extra) {
+            $categoryIds = collect($validated['ingExtraCategoryIds'] ?? [])
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+            $ing->extraCategories()->sync($categoryIds);
+        } else {
+            $ing->extraCategories()->detach();
+        }
 
         $this->showIngredientModal = false;
         $this->feedbackMessage = $this->editingIngredientId
@@ -409,6 +428,7 @@ class MenuManager extends Component
             ->get();
 
         $ingredients = Ingredient::query()
+            ->with('extraCategories:id,name')
             ->orderBy('name')
             ->get();
 

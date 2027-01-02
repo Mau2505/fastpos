@@ -125,7 +125,7 @@ class UserManager extends Component
                 'max:150',
                 Rule::unique('users', 'email')->ignore($this->editingUserId),
             ],
-            'role' => ['required', 'in:admin,cajero,mesero'],
+            'role' => ['required', 'in:admin,cajero,mesero,cocina'],
             'isActive' => ['boolean'],
             'pin' => $this->editingUserId
                 ? ['nullable', 'digits:4']

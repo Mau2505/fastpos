@@ -1,4 +1,4 @@
-<div wire:poll.10s.visible class="space-y-8">
+<div wire:poll.visible.10s class="space-y-8">
     {{-- Encabezado --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -8,11 +8,11 @@
 
         <div class="flex items-center gap-2.5">
             <button wire:click="openPurchaseModal"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                    class="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 active:scale-[0.98] text-white font-semibold tracking-wide text-sm shadow-md shadow-emerald-500/25 transition-all duration-150 ease-out cursor-pointer">
                 <span>+ Entrada</span>
             </button>
             <button wire:click="openWasteModal"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                    class="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 active:scale-[0.98] text-white font-semibold tracking-wide text-sm shadow-md shadow-rose-500/25 transition-all duration-150 ease-out cursor-pointer">
                 <span>&minus; Merma</span>
             </button>
         </div>
@@ -29,13 +29,13 @@
     <section class="space-y-3">
         <h2 class="text-xs font-bold uppercase tracking-wider text-stone-500">Resumen Financiero de Hoy ({{ now()->format('d/m/Y') }})</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="p-5 rounded-2xl bg-[#121417] text-white shadow-sm">
+            <div class="p-5 rounded-2xl bg-[#181614] text-white shadow-sm">
                 <div class="text-xs font-semibold uppercase tracking-wider text-stone-400">Ventas de Hoy</div>
                 <div class="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-tight">{{ $settings->formatMoney($financial['sales']) }}</div>
                 <div class="mt-1 text-xs text-stone-400">Órdenes pagadas hoy</div>
             </div>
 
-            <div class="p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm">
+            <div class="p-5 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm">
                 <div class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Costo de Insumos (Hoy)</div>
                 <div class="mt-2 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100 tracking-tight">{{ $settings->formatMoney($financial['cogs']) }}</div>
                 <div class="mt-1 text-xs text-stone-500 dark:text-stone-400">Escandallo + modificadores</div>
@@ -65,7 +65,7 @@
         <h2 class="text-xs font-bold uppercase tracking-wider text-stone-500">Semáforo de Stock e Insumos</h2>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="p-4 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm flex items-center justify-between">
+            <div class="p-4 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm flex items-center justify-between">
                 <div>
                     <div class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Total Insumos</div>
                     <div class="mt-1 text-2xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">{{ $summary['total'] }}</div>
@@ -93,9 +93,9 @@
         <div class="flex flex-col sm:flex-row gap-3">
             <input type="text" wire:model.live.debounce.250ms="search"
                    placeholder="Buscar insumo o grupo de sustitución..."
-                   class="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-[#121418] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                   class="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-[#121110] border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40">
             <select wire:model.live="statusFilter"
-                    class="px-4 py-2.5 rounded-xl bg-white dark:bg-[#121418] border border-stone-300 dark:border-stone-700 text-sm font-semibold text-stone-700 dark:text-stone-200">
+                    class="px-4 py-2.5 rounded-xl bg-white dark:bg-[#121110] border border-stone-300 dark:border-stone-700 text-sm font-semibold text-stone-700 dark:text-stone-200">
                 <option value="all">Todos los estados</option>
                 <option value="critical">Crítico (Rojo)</option>
                 <option value="warning">Bajo (Amarillo)</option>
@@ -103,10 +103,10 @@
             </select>
         </div>
 
-        <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+        <div class="bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                    <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                <table class="min-w-full divide-y divide-stone-200 dark:divide-[#292522] text-sm">
+                    <thead class="bg-[#F7F5F2] dark:bg-[#121110] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                         <tr>
                             <th class="px-5 py-3.5 text-left">Insumo</th>
                             <th class="px-5 py-3.5 text-right">Stock Actual</th>
@@ -117,9 +117,9 @@
                             <th class="px-5 py-3.5 text-right">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                    <tbody class="divide-y divide-stone-100 dark:divide-[#292522]">
                         @forelse ($ingredients as $ingredient)
-                            <tr class="hover:bg-[#FAF9F6] dark:hover:bg-white/5 transition">
+                            <tr class="hover:bg-[#F7F5F2] dark:hover:bg-white/5 transition">
                                 <td class="px-5 py-3.5">
                                     <div class="font-bold text-stone-900 dark:text-stone-100">{{ $ingredient->name }}</div>
                                     @if ($ingredient->allow_as_extra)
@@ -141,7 +141,7 @@
                                 </td>
                                 <td class="px-5 py-3.5 text-center">
                                     @if ($ingredient->substitution_group)
-                                        <span class="px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold">
+                                        <span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 text-xs font-bold">
                                             {{ $ingredient->substitution_group }}
                                         </span>
                                     @else
@@ -202,7 +202,7 @@
 
             <div class="flex flex-wrap items-center gap-2.5">
                 <select wire:model.live="movementTypeFilter"
-                        class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#121418] border border-stone-300 dark:border-stone-700 text-xs sm:text-sm font-semibold text-stone-700 dark:text-stone-200">
+                        class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#121110] border border-stone-300 dark:border-stone-700 text-xs sm:text-sm font-semibold text-stone-700 dark:text-stone-200">
                     <option value="all">Todos los tipos</option>
                     <option value="sale">Ventas (sale)</option>
                     <option value="purchase">Compras (purchase)</option>
@@ -211,7 +211,7 @@
                 </select>
 
                 <select wire:model.live="movementIngredientFilter"
-                        class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#121418] border border-stone-300 dark:border-stone-700 text-xs sm:text-sm font-semibold text-stone-700 dark:text-stone-200">
+                        class="px-3.5 py-2 rounded-xl bg-white dark:bg-[#121110] border border-stone-300 dark:border-stone-700 text-xs sm:text-sm font-semibold text-stone-700 dark:text-stone-200">
                     <option value="">Todos los ingredientes</option>
                     @foreach ($allIngredients as $ingOption)
                         <option value="{{ $ingOption->id }}">{{ $ingOption->name }}</option>
@@ -220,10 +220,10 @@
             </div>
         </div>
 
-        <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+        <div class="bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                    <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                <table class="min-w-full divide-y divide-stone-200 dark:divide-[#292522] text-sm">
+                    <thead class="bg-[#F7F5F2] dark:bg-[#121110] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                         <tr>
                             <th class="px-5 py-3.5 text-left">Fecha / Hora</th>
                             <th class="px-5 py-3.5 text-left">Insumo</th>
@@ -251,7 +251,7 @@
                                     default => 'bg-amber-50 text-amber-800 border border-amber-200',
                                 };
                             @endphp
-                            <tr class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                            <tr class="hover:bg-[#F7F5F2] dark:hover:bg-white/5">
                                 <td class="px-5 py-3 text-xs font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
                                     {{ $mov->created_at->format('d/m/Y H:i:s') }}
                                 </td>
@@ -292,8 +292,8 @@
     {{-- MODAL 1: + Entrada de Stock (Compra) --}}
     @if ($showPurchaseModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-stone-900 dark:bg-[#121417] text-white border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl shadow-2xl border border-stone-200 dark:border-[#292522] w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-stone-900 dark:bg-[#121110] text-white border-b border-stone-200 dark:border-[#292522] flex items-center justify-between">
                     <h2 class="text-lg font-bold">+ Entrada de Stock (Compra)</h2>
                     <button wire:click="closePurchaseModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
                 </div>
@@ -302,9 +302,9 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Insumo</label>
                         <select wire:model.live="purchaseIngredientId"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 text-sm font-semibold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-sm font-semibold focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                             @foreach ($allIngredients as $ing)
-                                <option value="{{ $ing->id }}" class="bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100">
+                                <option value="{{ $ing->id }}" class="bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100">
                                     {{ $ing->name }} ({{ rtrim(rtrim(number_format((float) $ing->current_stock, 2, '.', ''), '0'), '.') }} {{ $ing->unit }})
                                 </option>
                             @endforeach
@@ -316,13 +316,13 @@
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Cantidad</label>
                             <input type="number" step="0.01" min="0.01" wire:model="purchaseQuantity" placeholder="Ej: 20"
-                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                             @error('purchaseQuantity') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Costo Unit. (opc.)</label>
                             <input type="number" step="0.01" min="0.01" wire:model="purchaseUnitCost" placeholder="COP"
-                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                                   class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                             @error('purchaseUnitCost') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
                     </div>
@@ -330,7 +330,7 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Motivo / Factura</label>
                         <input type="text" wire:model="purchaseReason" placeholder="Ej: Compra factura #1024"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                     </div>
 
                     <div class="flex items-center justify-end gap-2.5 pt-2">
@@ -351,8 +351,8 @@
     {{-- MODAL 2: - Merma Manual --}}
     @if ($showWasteModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-stone-900 dark:bg-[#121417] text-white border-b border-stone-200 dark:border-stone-800 flex items-center justify-between">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl shadow-2xl border border-stone-200 dark:border-[#292522] w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-stone-900 dark:bg-[#121110] text-white border-b border-stone-200 dark:border-[#292522] flex items-center justify-between">
                     <h2 class="text-lg font-bold text-rose-400">&minus; Registrar Merma Manual</h2>
                     <button wire:click="closeWasteModal" class="text-stone-400 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
                 </div>
@@ -361,9 +361,9 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Insumo</label>
                         <select wire:model="wasteIngredientId"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 text-sm font-semibold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-sm font-semibold focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                             @foreach ($allIngredients as $ing)
-                                <option value="{{ $ing->id }}" class="bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100">
+                                <option value="{{ $ing->id }}" class="bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100">
                                     {{ $ing->name }} ({{ rtrim(rtrim(number_format((float) $ing->current_stock, 2, '.', ''), '0'), '.') }} {{ $ing->unit }})
                                 </option>
                             @endforeach
@@ -374,14 +374,14 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Cantidad perdida</label>
                         <input type="number" step="0.01" min="0.01" wire:model="wasteQuantity" placeholder="Ej: 100"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm font-mono font-bold focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                         @error('wasteQuantity') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">Motivo (obligatorio)</label>
                         <input type="text" wire:model="wasteReason" placeholder="Ej: Producto vencido, caída en cocina..."
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121417] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20">
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                         @error('wasteReason') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 

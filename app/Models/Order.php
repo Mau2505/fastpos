@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Order extends Model
 {
@@ -132,6 +133,61 @@ class Order extends Model
             'locked_by_user_id' => null,
             'locked_at' => null,
         ])->save();
+    }
+
+    /**
+     * Fuente única de verdad para el cronómetro de espera en cocina y salón.
+     * Toma el sent_to_kitchen_at más antiguo de los ítems de cocina activos (o su created_at),
+     * y como fallback la fecha de creación de la orden. Nunca se reinicia al pasar a 'preparing'.
+     */
+    public function kitchenReferenceTimestamp(): Carbon
+    {
+        if ($this->relationLoaded('items')) {
+            $oldest = $this->items
+                ->filter(function (OrderItem $item): bool {
+                    $requiresKitchen = $item->relationLoaded('product')
+                        ? (bool) ($item->product?->requires_kitchen ?? true)
+                        : true;
+
+                    return $item->status === 'sent'
+                        && $item->kitchen_status !== 'none'
+                        && in_array($item->kitchen_status, ['queued', 'preparing', 'plated'], true)
+                        && $requiresKitchen;
+                })
+                ->map(fn (OrderItem $item) => $item->sent_to_kitchen_at ?? $item->created_at)
+                ->filter()
+                ->sort()
+                ->first();
+
+            if ($oldest instanceof Carbon) {
+                return $oldest;
+            }
+        } else {
+            $oldestItem = $this->items()
+                ->where('status', 'sent')
+                ->whereIn('kitchen_status', ['queued', 'preparing', 'plated'])
+                ->where('kitchen_status', '!=', 'none')
+                ->whereHas('product', fn ($pq) => $pq->where('requires_kitchen', true))
+                ->orderByRaw('COALESCE(sent_to_kitchen_at, created_at) ASC')
+                ->first(['sent_to_kitchen_at', 'created_at']);
+
+            if ($oldestItem) {
+                return $oldestItem->sent_to_kitchen_at ?? $oldestItem->created_at ?? $this->created_at ?? now();
+            }
+        }
+
+        return $this->created_at ?? now();
+    }
+
+    /**
+     * Segundos exactos transcurridos en el servidor desde kitchenReferenceTimestamp().
+     */
+    public function kitchenElapsedSeconds(?Carbon $now = null): int
+    {
+        $reference = $this->kitchenReferenceTimestamp();
+        $current = $now ?? now();
+
+        return max(0, (int) floor($reference->diffInSeconds($current, false)));
     }
 
     /**

@@ -65,9 +65,14 @@ class User extends Authenticatable
         return $this->role === 'cajero';
     }
 
+    public function isKitchen(): bool
+    {
+        return $this->role === 'cocina';
+    }
+
     public function isWaiter(): bool
     {
-        return ! $this->isAdmin() && ! $this->isCashier();
+        return ! $this->isAdmin() && ! $this->isCashier() && ! $this->isKitchen();
     }
 
     public function canCharge(): bool
@@ -75,11 +80,17 @@ class User extends Authenticatable
         return $this->isAdmin() || $this->isCashier();
     }
 
+    public function canAccessKitchen(): bool
+    {
+        return in_array($this->role, ['cocina', 'admin'], true);
+    }
+
     public function roleLabel(): string
     {
         return match (true) {
             $this->isAdmin() => 'Admin',
             $this->isCashier() => 'Cajero',
+            $this->isKitchen() => 'Cocina',
             default => 'Mesero',
         };
     }

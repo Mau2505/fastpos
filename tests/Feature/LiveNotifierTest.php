@@ -96,21 +96,23 @@ class LiveNotifierTest extends TestCase
 
         $notifier = Livewire::actingAs($cajera)->test(LiveNotifier::class);
 
-        // Admin en cocina marca el ítem como listo
+        // Admin en cocina confirma la orden como lista
         Livewire::actingAs($admin)
             ->test(KitchenDisplay::class)
-            ->call('markItemReady', $item->id);
+            ->call('markOrderReady', $order->id);
+
+        $expectedMessage = "Mesa 6 • Orden #{$order->id} — Todos los platillos (1/1) listos para retirar.";
 
         $this->assertDatabaseHas('pos_notifications', [
             'type' => 'order_ready',
-            'title' => 'Comida Lista',
-            'message' => 'Cocina marcó lista la comida de Mesa 6',
+            'title' => '¡Orden completa lista!',
+            'message' => $expectedMessage,
             'actor_id' => $admin->id,
         ]);
 
         $this->actingAs($cajera);
         $notifier->call('checkNotifications')
-            ->assertDispatched('pos-toast', type: 'order_ready', title: 'Comida Lista', message: 'Cocina marcó lista la comida de Mesa 6')
+            ->assertDispatched('pos-toast', type: 'order_ready', title: '¡Orden completa lista!', message: $expectedMessage)
             ->assertDispatched('pos-sound', type: 'orderReady');
     }
 

@@ -27,6 +27,11 @@ class EnsureActivePosUser
             return redirect()->route('login');
         }
 
+        // El rol exclusivo 'cocina' solo puede operar en /cocina (y cerrar sesión en /logout)
+        if (Auth::user()->isKitchen() && ! $request->routeIs('kitchen.*') && ! $request->routeIs('logout')) {
+            abort(403, 'El perfil de Cocina solo tiene acceso a la Pantalla de Cocina (KDS).');
+        }
+
         return $next($request);
     }
 }

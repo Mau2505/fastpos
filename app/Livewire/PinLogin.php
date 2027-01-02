@@ -14,21 +14,41 @@ use Livewire\Component;
 #[Title('Acceso POS')]
 class PinLogin extends Component
 {
+    public string $loginMode = 'pin';
+
     public ?int $selectedUserId = null;
 
     public string $pin = '';
+
+    public string $email = '';
+
+    public string $password = '';
 
     public ?string $errorMessage = null;
 
     public function mount()
     {
         if (Auth::check() && Auth::user()->is_active) {
-            return $this->redirectRoute('pos.tables', navigate: true);
+            $targetRoute = Auth::user()->isKitchen() ? 'kitchen.display' : 'pos.tables';
+
+            return $this->redirectRoute($targetRoute, navigate: true);
         }
 
         if (session()->has('login_error')) {
             $this->errorMessage = (string) session('login_error');
         }
+    }
+
+    public function switchMode(string $mode): void
+    {
+        if (! in_array($mode, ['pin', 'credentials'], true)) {
+            return;
+        }
+
+        $this->loginMode = $mode;
+        $this->errorMessage = null;
+        $this->pin = '';
+        $this->password = '';
     }
 
     public function selectUser(int $userId): void
@@ -93,6 +113,46 @@ class PinLogin extends Component
         return 'pin-login:' . $userId . '|' . request()->ip();
     }
 
+    protected function credentialsThrottleKey(string $identifier): string
+    {
+        return 'credentials-login:' . mb_strtolower(trim($identifier)) . '|' . request()->ip();
+    }
+
+    protected function completeLogin(User $user)
+    {
+        Auth::login($user);
+        if (request()->hasSession()) {
+            request()->session()->regenerate();
+        }
+
+        $hour = (int) now()->format('G');
+        $greeting = match (true) {
+            $hour < 12 => 'Buenos días',
+            $hour < 19 => 'Buenas tardes',
+            default => 'Buenas noches',
+        };
+
+        $roleLabel = match ($user->role) {
+            'admin' => 'Administrador',
+            'cajero' => 'Cajero',
+            'cocina' => 'Cocina',
+            default => 'Mesero',
+        };
+
+        session()->flash('welcome_toast', [
+            'greeting' => $greeting,
+            'user_name' => $user->name,
+            'role_label' => $roleLabel,
+            'time' => now()->format('h:i A'),
+        ]);
+
+        $this->dispatch('login-success');
+
+        $targetRoute = $user->isKitchen() ? 'kitchen.display' : 'pos.tables';
+
+        return $this->redirectRoute($targetRoute, navigate: true);
+    }
+
     public function submitPin()
     {
         if (! $this->selectedUserId) {
@@ -107,12 +167,14 @@ class PinLogin extends Component
             $seconds = RateLimiter::availableIn($throttleKey);
             $this->errorMessage = "Demasiados intentos fallidos. Espera {$seconds} segundos antes de volver a intentar.";
             $this->pin = '';
+            $this->dispatch('login-error');
 
             return null;
         }
 
         if (strlen($this->pin) !== 4 || ! ctype_digit($this->pin)) {
             $this->errorMessage = 'Ingresa tu PIN de 4 dígitos.';
+            $this->dispatch('login-error');
 
             return null;
         }
@@ -127,6 +189,7 @@ class PinLogin extends Component
             $this->errorMessage = 'Usuario inactivo o no disponible.';
             $this->pin = '';
             $this->selectedUserId = null;
+            $this->dispatch('login-error');
 
             return null;
         }
@@ -143,16 +206,77 @@ class PinLogin extends Component
                 $this->errorMessage = "PIN incorrecto. Inténtalo de nuevo. Te quedan {$remaining} intento(s).";
             }
 
+            $this->dispatch('login-error');
+
             return null;
         }
 
         RateLimiter::clear($throttleKey);
-        Auth::login($user);
-        if (request()->hasSession()) {
-            request()->session()->regenerate();
+
+        return $this->completeLogin($user);
+    }
+
+    public function submitCredentials()
+    {
+        $identifier = trim($this->email);
+        $password = $this->password;
+
+        if ($identifier === '' || $password === '') {
+            $this->errorMessage = 'Ingresa tu correo o usuario y tu contraseña.';
+            $this->dispatch('login-error');
+
+            return null;
         }
 
-        return $this->redirectRoute('pos.tables', navigate: true);
+        $throttleKey = $this->credentialsThrottleKey($identifier);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->errorMessage = "Demasiados intentos fallidos. Espera {$seconds} segundos antes de volver a intentar.";
+            $this->password = '';
+            $this->dispatch('login-error');
+
+            return null;
+        }
+
+        $candidateEmail = mb_strtolower($identifier);
+        if (! str_contains($candidateEmail, '@')) {
+            $matchedUser = User::query()
+                ->where('is_active', true)
+                ->whereRaw('LOWER(name) = ?', [$candidateEmail])
+                ->first();
+            $candidateEmail = $matchedUser?->email ?? $candidateEmail;
+        }
+
+        $authenticated = Auth::attempt([
+            'email' => $candidateEmail,
+            'password' => $password,
+            'is_active' => true,
+        ]);
+
+        if (! $authenticated) {
+            RateLimiter::hit($throttleKey, 60);
+            $this->password = '';
+
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                $seconds = RateLimiter::availableIn($throttleKey);
+                $this->errorMessage = "Demasiados intentos fallidos. Espera {$seconds} segundos antes de volver a intentar.";
+            } else {
+                $remaining = RateLimiter::retriesLeft($throttleKey, 5);
+                $this->errorMessage = "Credenciales incorrectas o usuario inactivo. Te quedan {$remaining} intento(s).";
+            }
+
+            $this->dispatch('login-error');
+
+            return null;
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $this->completeLogin($user);
     }
 
     public function render()
@@ -166,7 +290,9 @@ class PinLogin extends Component
                 match ($u->role) {
                     'admin' => 0,
                     'cajero' => 1,
-                    default => 2,
+                    'mesero' => 2,
+                    'cocina' => 3,
+                    default => 4,
                 },
                 $u->name,
             ])

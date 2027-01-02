@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -66,5 +67,13 @@ class Ingredient extends Model
     public function inventoryMovements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);
+    }
+
+    public function extraCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class, 'category_ingredient_extra', 'ingredient_id', 'category_id')
+            ->withTimestamps()
+            ->orderBy('categories.sort_order')
+            ->orderBy('categories.name');
     }
 }

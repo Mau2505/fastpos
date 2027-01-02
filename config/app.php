@@ -123,4 +123,18 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | FastPOS — Información del Sistema y Soporte
+    |--------------------------------------------------------------------------
+    */
+
+    'fastpos' => [
+        'version' => env('FASTPOS_VERSION', 'v1.0.0'),
+        'developer_name' => env('FASTPOS_DEVELOPER_NAME', 'Carlos Rojas — Software Developer'),
+        'support_email' => env('FASTPOS_SUPPORT_EMAIL', 'soporte@carlosrojas.dev'),
+        'support_phone' => env('FASTPOS_SUPPORT_PHONE', '+57 300 000 0000'),
+        'support_website' => env('FASTPOS_SUPPORT_WEBSITE', 'carlosrojas.dev'),
+    ],
+
 ];

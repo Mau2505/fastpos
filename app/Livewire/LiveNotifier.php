@@ -21,24 +21,30 @@ class LiveNotifier extends Component
         /** @var User|null $user */
         $user = Auth::user();
         if (! $user || ! $user->is_active) {
+            $this->skipRender();
+
             return;
         }
 
         $latestId = (int) (PosNotification::query()->max('id') ?? 0);
         if ($latestId <= $this->lastId) {
+            $this->skipRender();
+
             return;
         }
 
         $query = PosNotification::query()
+            ->select(['id', 'type', 'title', 'message', 'created_at'])
             ->where('id', '>', $this->lastId)
+            ->where('created_at', '>=', now()->subHours(2))
             ->where(function ($q) use ($user): void {
                 $q->whereNull('actor_id')
                     ->orWhere('actor_id', '!=', $user->id);
             });
 
-        // Meseros escuchan 'order_ready' y 'order_paid'; Cajero y Admin escuchan todos los eventos
+        // Meseros escuchan 'order_preparing', 'order_ready' y 'order_paid'; Cajero y Admin escuchan todos los eventos
         if (! $user->canCharge()) {
-            $query->whereIn('type', ['order_ready', 'order_paid']);
+            $query->whereIn('type', ['order_preparing', 'order_ready', 'order_paid']);
         }
 
         $notifications = $query
@@ -49,6 +55,8 @@ class LiveNotifier extends Component
         $this->lastId = $latestId;
 
         if ($notifications->isEmpty()) {
+            $this->skipRender();
+
             return;
         }
 
@@ -57,6 +65,7 @@ class LiveNotifier extends Component
         foreach ($notifications as $notification) {
             $mappedSound = match ($notification->type) {
                 'order_sent' => 'newOrder',
+                'order_preparing' => 'sent',
                 'order_ready' => 'orderReady',
                 'order_paid' => 'orderPaid',
                 'order_cancelled', 'order_modified' => 'alert',
@@ -68,7 +77,7 @@ class LiveNotifier extends Component
                 type: $notification->type,
                 title: $notification->title,
                 message: $notification->message,
-                time: ($notification->created_at ?? now())->format('H:i'),
+                time: ($notification->created_at ?? now())->format('h:i A'),
                 sound: $mappedSound
             );
 
@@ -81,6 +90,8 @@ class LiveNotifier extends Component
         if ($soundToPlay !== null) {
             $this->dispatch('pos-sound', type: $soundToPlay);
         }
+
+        $this->skipRender();
     }
 
     public function render()

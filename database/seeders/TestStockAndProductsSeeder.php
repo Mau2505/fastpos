@@ -356,5 +356,36 @@ class TestStockAndProductsSeeder extends Seeder
         Product::query()
             ->whereIn('name', ['Gaseosa 400ml', 'Agua 600ml'])
             ->update(['requires_kitchen' => false]);
+
+        // Asignación lógica de Extras por Categoría (incluyendo ingredientes extra adicionales)
+        $hamburguesas->extraIngredients()->syncWithoutDetaching([
+            $carne->id,
+            $cheddar->id,
+            $mozzarella->id,
+            $cebolla->id,
+            $tocineta->id,
+        ]);
+
+        $perros->extraIngredients()->syncWithoutDetaching([
+            $salchichaAmericana->id,
+            $salchichaSuiza->id,
+            $quesoCosteno->id,
+            $mozzarella->id,
+            $cebolla->id,
+            $tocineta->id,
+        ]);
+
+        $salchipapas->extraIngredients()->syncWithoutDetaching([
+            $tocineta->id,
+            $salchichaRanchera->id,
+            $polloDesmechado->id,
+            $quesoCosteno->id,
+            $cheddar->id,
+            $mozzarella->id,
+        ]);
+
+        // Garantizar que bebidas y acompañantes no tengan extras de comida
+        $bebidas->extraIngredients()->sync([]);
+        $acompanantes->extraIngredients()->sync([]);
     }
 }

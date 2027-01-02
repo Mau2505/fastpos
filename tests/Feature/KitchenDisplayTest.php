@@ -125,8 +125,10 @@ class KitchenDisplayTest extends TestCase
             'inventory_deducted' => false,
         ]);
 
-        // Ruta /cocina accesible para cualquier usuario autenticado (incluido Mesero)
-        $this->actingAs($mesero)
+        // Ruta /cocina accesible para cocina/admin (bloqueada para mesero)
+        $cocina = User::where('email', 'cocina@fastpos.local')->firstOrFail();
+
+        $this->actingAs($cocina)
             ->get(route('kitchen.display'))
             ->assertOk()
             ->assertSee('Mesa 6')

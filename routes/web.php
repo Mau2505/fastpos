@@ -29,7 +29,9 @@ Route::post('/logout', function (Request $request) {
 Route::middleware(['pos.active'])->group(function (): void {
     Route::get('/', TableMap::class)->name('pos.tables');
     Route::get('/carta', MenuCatalog::class)->name('menu.catalog');
-    Route::get('/cocina', KitchenDisplay::class)->name('kitchen.display');
+    Route::get('/cocina', KitchenDisplay::class)
+        ->middleware('pos.role:cocina,admin')
+        ->name('kitchen.display');
     Route::get('/pos/{order}', PosTerminal::class)->name('pos.terminal');
     Route::get('/caja', CashRegisterManager::class)->name('cash.register');
     Route::get('/inventario', InventoryDashboard::class)->name('inventory.dashboard');

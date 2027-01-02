@@ -1,9 +1,9 @@
 <div class="flex flex-col h-full min-h-0">
     {{-- Cabecera fija del ticket --}}
-    <div class="shrink-0 px-5 py-3.5 bg-[#121417] text-white border-b border-white/10 flex items-center justify-between gap-3">
+    <div class="shrink-0 px-5 py-3.5 bg-[#181614] text-white border-b border-white/10 flex items-center justify-between gap-3">
         <div class="min-w-0">
             <div class="text-[10px] uppercase tracking-widest text-stone-400 font-bold flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full {{ $order->status === 'open' ? 'bg-orange-500' : 'bg-emerald-400' }}"></span>
+                <span class="w-1.5 h-1.5 rounded-full {{ $order->status === 'open' ? 'bg-[#D97706]' : 'bg-emerald-400' }}"></span>
                 <span>Comandero</span>
             </div>
             <div class="font-extrabold text-base sm:text-lg tracking-tight truncate mt-0.5">
@@ -12,7 +12,12 @@
             </div>
         </div>
 
-        <div class="shrink-0 flex items-center gap-1.5">
+        <div class="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+            @if ($sentKitchenCount > 0)
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold tabular-nums" title="Progreso en cocina">
+                    🍽️ {{ $sentKitchenReadyCount }} de {{ $sentKitchenCount }} listos
+                </span>
+            @endif
             @if ($pendingKitchenCount > 0)
                 <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold tabular-nums" title="Ítems por enviar a cocina">
                     {{ $pendingKitchenCount }} cocina
@@ -22,20 +27,45 @@
                     {{ $pendingDirectCount }} directo
                 </span>
             @endif
-            <span class="px-2.5 py-1 rounded-full bg-orange-600/20 text-orange-400 border border-orange-500/30 text-xs font-mono font-bold tabular-nums">
+            <span class="px-2.5 py-1 rounded-full bg-[#B45309]/20 text-amber-400 border border-amber-600/30 text-xs font-mono font-bold tabular-nums">
                 {{ $activeItems->sum('quantity') }} ítem(s)
             </span>
         </div>
     </div>
 
-    {{-- Atajo rápido para entregar todos los ítems listos/directos en 1 clic --}}
-    @if ($canManageDelivery && $deliverableItemsCount > 1)
-        <div class="shrink-0 px-3.5 pt-2.5">
-            <button type="button"
-                    wire:click="markAllDeliverableAsDelivered"
-                    class="w-full px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-1.5">
-                <span>&#10003; Entregar todos ({{ $deliverableItemsCount }})</span>
-            </button>
+    @php
+        $totalActiveItemsCount = $activeItems->count();
+        $deliveryProgressPercent = $totalActiveItemsCount > 0
+            ? (int) round(($deliveredItemsCount / $totalActiveItemsCount) * 100)
+            : 0;
+    @endphp
+
+    {{-- Progreso de entrega en mesa + atajo masivo --}}
+    @if ($canManageDelivery && $totalActiveItemsCount > 0)
+        <div class="shrink-0 px-4 py-2.5 bg-stone-50/90 dark:bg-[#141210] border-b border-stone-200/80 dark:border-[#292522] space-y-2">
+            <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-stone-700 dark:text-stone-200 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full {{ $deliveredItemsCount >= $totalActiveItemsCount ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                    <span>Entregados: <span class="font-mono tabular-nums">{{ $deliveredItemsCount }} de {{ $totalActiveItemsCount }}</span></span>
+                </span>
+                <span class="font-mono text-[11px] font-bold tabular-nums {{ $deliveredItemsCount >= $totalActiveItemsCount ? 'text-emerald-600 dark:text-emerald-400' : 'text-stone-500 dark:text-stone-400' }}">
+                    {{ $deliveryProgressPercent }}%
+                </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: {{ $deliveryProgressPercent }}%"></div>
+            </div>
+
+            @if ($deliverableItemsCount > 1)
+                <button type="button"
+                        wire:click="markAllDeliverableAsDelivered"
+                        class="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Marcar todos como entregados ({{ $deliverableItemsCount }})</span>
+                </button>
+            @endif
         </div>
     @endif
 
@@ -53,10 +83,10 @@
                 $itemEmoji = \App\Support\MenuIcon::for($item->product?->category?->name, $item->product?->name);
             @endphp
             <div wire:key="ticket-item-{{ $item->id }}"
-                 class="rounded-xl border border-l-4 p-3 transition {{ $isDelivered ? 'border-l-emerald-500 border-stone-200/70 dark:border-stone-800/80 bg-emerald-50/30 dark:bg-[#161D1A]' : ($isDirectItem ? 'border-l-sky-500 border-stone-200/80 dark:border-stone-800 bg-sky-50/40 dark:bg-[#1B1F27]' : ($isPending ? 'border-l-amber-500 border-stone-200/80 dark:border-stone-800 bg-amber-50/40 dark:bg-[#1B1F27]' : 'border-l-emerald-500 border-stone-200/70 dark:border-stone-800/80 bg-stone-50/60 dark:bg-[#181C23]')) }}">
-                <div class="flex items-start justify-between gap-2.5">
+                 class="rounded-xl border border-l-4 p-3.5 transition {{ $isDelivered ? 'opacity-70 border-l-emerald-500 border-stone-200/70 dark:border-[#292522] bg-emerald-50/30 dark:bg-[#161D1A]' : ($isDirectItem ? 'border-l-sky-500 border-stone-200/80 dark:border-[#292522] bg-sky-50/40 dark:bg-[#1D1A17]' : ($isPending ? 'border-l-amber-500 border-stone-200/80 dark:border-[#292522] bg-amber-50/40 dark:bg-[#1D1A17]' : 'border-l-emerald-500 border-stone-200/70 dark:border-[#292522] bg-stone-50/60 dark:bg-[#1A1715]')) }}">
+                <div class="flex items-start justify-between gap-3">
                     <div class="flex items-start gap-2.5 flex-1 min-w-0">
-                        <span class="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-base shrink-0 mt-0.5">
+                        <span class="w-8 h-8 rounded-lg bg-[#B45309]/10 dark:bg-[#D97706]/12 border border-amber-600/25 flex items-center justify-center text-base shrink-0 mt-0.5">
                             {{ $itemEmoji }}
                         </span>
                         <div class="flex-1 min-w-0">
@@ -67,41 +97,42 @@
                                 </span>
                             </div>
 
-                            <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                            <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
                                 @if ($isDelivered)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
-                                        ✅ Entregado
-                                    </span>
+                                    @if ($canManageDelivery)
+                                        <button type="button"
+                                                wire:click="toggleItemDelivered({{ $item->id }})"
+                                                title="Tocar para desmarcar entrega"
+                                                class="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 active:scale-[0.97] transition cursor-pointer">
+                                            <span>&#10003; Entregado</span>
+                                        </button>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                                            &#10003; Entregado
+                                        </span>
+                                    @endif
                                 @elseif ($isDirectItem)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300/70 dark:border-sky-800/70">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300/70 dark:border-sky-800/70">
                                         🥤 Por entregar
                                     </span>
                                 @elseif ($isPending)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         Por enviar
                                     </span>
                                 @elseif ($item->kitchen_status === 'ready')
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 dark:bg-sky-950/70 text-sky-800 dark:text-sky-300 border border-sky-300/70 dark:border-sky-800/70">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
                                         🍽️ Listo
                                     </span>
                                 @elseif ($item->kitchen_status === 'preparing')
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 dark:bg-orange-950/70 text-orange-800 dark:text-orange-300 border border-orange-300/70 dark:border-orange-800/70">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/70 text-[#92400E] dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/60">
                                         👨‍🍳 Preparando
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-800/70">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         En cocina
                                     </span>
-                                @endif
-
-                                @if ($canDeliverItem)
-                                    <button type="button"
-                                            wire:click="markItemDelivered({{ $item->id }})"
-                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-xs transition cursor-pointer">
-                                        &#10003; Entregar
-                                    </button>
                                 @endif
 
                                 @foreach ($item->modifiers as $mod)
@@ -122,7 +153,7 @@
                             </div>
 
                             @if ($item->notes)
-                                <div class="text-[11px] italic text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-[#121418] border border-stone-200/70 dark:border-stone-700/70 px-2 py-1 rounded-lg mt-1.5">
+                                <div class="text-xs italic text-stone-600 dark:text-stone-300 bg-white/80 dark:bg-[#121110] border border-stone-200/70 dark:border-stone-700/70 px-2.5 py-1.5 rounded-lg mt-2">
                                     Nota: {{ $item->notes }}
                                 </div>
                             @endif
@@ -140,13 +171,13 @@
                                     <button type="button"
                                             wire:click="decrementItem({{ $item->id }})"
                                             title="Quitar uno"
-                                            class="w-7 h-7 rounded-lg bg-white dark:bg-[#121418] border border-stone-200 dark:border-stone-700 hover:border-orange-500/60 active:scale-95 font-bold text-stone-700 dark:text-stone-200 text-sm transition cursor-pointer flex items-center justify-center">
+                                            class="w-7 h-7 rounded-lg bg-white dark:bg-[#121110] border border-stone-200 dark:border-stone-700 hover:border-amber-600/55 active:scale-95 font-bold text-stone-700 dark:text-stone-200 text-sm transition cursor-pointer flex items-center justify-center">
                                         &minus;
                                     </button>
                                     <button type="button"
                                             wire:click="incrementItem({{ $item->id }})"
                                             title="Agregar uno"
-                                            class="w-7 h-7 rounded-lg bg-white dark:bg-[#121418] border border-stone-200 dark:border-stone-700 hover:border-orange-500/60 active:scale-95 font-bold text-stone-700 dark:text-stone-200 text-sm transition cursor-pointer flex items-center justify-center">
+                                            class="w-7 h-7 rounded-lg bg-white dark:bg-[#121110] border border-stone-200 dark:border-stone-700 hover:border-amber-600/55 active:scale-95 font-bold text-stone-700 dark:text-stone-200 text-sm transition cursor-pointer flex items-center justify-center">
                                         +
                                     </button>
                                 @endif
@@ -160,10 +191,23 @@
                         @endif
                     </div>
                 </div>
+
+                @if ($canDeliverItem)
+                    <div class="mt-3 pt-2.5 border-t border-stone-200/70 dark:border-[#292522] flex sm:justify-end">
+                        <button type="button"
+                                wire:click="markItemDelivered({{ $item->id }})"
+                                class="w-full sm:w-auto min-h-[44px] sm:min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 active:scale-[0.97] transition-all shadow-sm cursor-pointer {{ $isDirectItem ? 'bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white' : 'bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Entregar</span>
+                        </button>
+                    </div>
+                @endif
             </div>
         @empty
             <div class="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-6 py-10">
-                <div class="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-[#1B1F27] border border-stone-200/80 dark:border-stone-800 text-stone-400 dark:text-stone-500 flex items-center justify-center mb-3">
+                <div class="w-14 h-14 rounded-2xl bg-stone-100 dark:bg-[#1D1A17] border border-stone-200/80 dark:border-[#292522] text-stone-400 dark:text-stone-500 flex items-center justify-center mb-3">
                     <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9h6m-6 4h4" />
                     </svg>
@@ -178,7 +222,7 @@
 
     {{-- Sección discreta de ítems cancelados --}}
     @if ($cancelledItems->isNotEmpty())
-        <div class="shrink-0 border-t border-stone-200 dark:border-stone-800 bg-stone-50/80 dark:bg-[#121418] px-4 py-2">
+        <div class="shrink-0 border-t border-stone-200 dark:border-[#292522] bg-stone-50/80 dark:bg-[#121110] px-4 py-2">
             <button wire:click="$toggle('showCancelledItems')"
                     class="w-full flex items-center justify-between text-xs font-semibold text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer">
                 <span>Cancelados ({{ $cancelledItems->count() }})</span>
@@ -186,7 +230,7 @@
             </button>
 
             @if ($showCancelledItems)
-                <div class="mt-2 max-h-28 overflow-y-auto pos-scroll space-y-1.5 border-t border-stone-200 dark:border-stone-800 pt-2">
+                <div class="mt-2 max-h-28 overflow-y-auto pos-scroll space-y-1.5 border-t border-stone-200 dark:border-[#292522] pt-2">
                     @foreach ($cancelledItems as $cItem)
                         <div class="text-xs text-stone-400 flex items-start justify-between gap-2">
                             <div>
@@ -207,7 +251,7 @@
     @endif
 
     {{-- Dock inferior anclado: Totales y Botones --}}
-    <div class="shrink-0 p-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200/90 dark:border-stone-800 space-y-2.5">
+    <div class="shrink-0 p-4 bg-[#F7F5F2] dark:bg-[#121110] border-t border-stone-200/90 dark:border-[#292522] space-y-2.5">
         <div class="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
             <span>Subtotal</span>
             <span class="font-mono tabular-nums font-semibold text-stone-700 dark:text-stone-300">{{ $settings->formatMoney($order->subtotal) }}</span>
@@ -222,7 +266,7 @@
                 @if ($pendingKitchenCount > 0)
                     <button type="button"
                             wire:click="sendToKitchen"
-                            class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2">
+                            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-gradient-to-r from-[#B45309] to-[#D97706] hover:from-[#92400E] hover:to-[#B45309] active:scale-[0.98] text-white font-semibold tracking-wide text-sm shadow-md shadow-amber-900/15 transition-all duration-150 ease-out cursor-pointer flex items-center justify-center gap-2">
                         <span class="text-base leading-none">🔥</span>
                         <span>Enviar a Cocina ({{ $pendingKitchenCount }})</span>
                     </button>
@@ -235,7 +279,7 @@
                     @if (! $canCharge)
                         <button type="button"
                                 wire:click="confirmDirectOrder"
-                                class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-orange-600/20 transition cursor-pointer flex items-center justify-center gap-2">
+                                class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-gradient-to-r from-[#B45309] to-[#D97706] hover:from-[#92400E] hover:to-[#B45309] active:scale-[0.98] text-white font-semibold tracking-wide text-sm shadow-md shadow-amber-900/15 transition-all duration-150 ease-out cursor-pointer flex items-center justify-center gap-2">
                             <span class="text-base leading-none">🔔</span>
                             <span>Confirmar y Avisar a Caja</span>
                         </button>
@@ -250,7 +294,7 @@
                         <button type="button"
                                 wire:click="reprintKitchenTicket"
                                 title="Reimprimir comanda de platillos en cocina"
-                                class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-3 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer">
+                                class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-3 rounded-xl bg-white dark:bg-[#1D1A17] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V4h12v5M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v6H6v-6z" />
                             </svg>
@@ -272,13 +316,13 @@
                 @if ($canCharge)
                     <button wire:click="openCheckoutModal"
                             @disabled($activeItems->isEmpty())
-                            class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] disabled:bg-stone-300 dark:disabled:bg-stone-800 disabled:text-stone-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition cursor-pointer inline-flex items-center justify-center gap-2">
+                            class="w-full min-h-[44px] px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 active:scale-[0.98] disabled:from-stone-300 disabled:to-stone-300 dark:disabled:from-stone-800 dark:disabled:to-stone-800 disabled:text-stone-500 disabled:shadow-none disabled:cursor-not-allowed text-white font-semibold tracking-wide text-sm shadow-md shadow-emerald-500/25 transition-all duration-150 ease-out cursor-pointer inline-flex items-center justify-center gap-2">
                         <span class="text-base leading-none">💵</span>
                         <span>{{ $isTakeaway ? 'Cobrar Para Llevar' : 'Cobrar ' . $order->table_name }}</span>
                     </button>
                 @else
                     <button wire:click="backToTables"
-                            class="w-full px-4 py-2.5 rounded-xl bg-stone-200/80 dark:bg-[#1B1F27] hover:bg-stone-300/70 dark:hover:bg-stone-800 active:scale-[0.98] text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-sm transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                            class="w-full min-h-[42px] px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-[#1D1A17] hover:bg-stone-200 dark:hover:bg-stone-800 active:scale-[0.98] text-stone-800 dark:text-stone-200 border border-stone-300/80 dark:border-stone-700 font-semibold text-sm transition-all duration-150 ease-out cursor-pointer inline-flex items-center justify-center gap-1.5">
                         <span>&larr;</span>
                         <span>Volver a Mesas</span>
                     </button>
@@ -289,7 +333,7 @@
                         @if ($canTransferTable)
                             <button type="button"
                                     wire:click="openTransferModal"
-                                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#1D1A17] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
                                 <span>&#8644;</span>
                                 <span>Cambiar Mesa</span>
                             </button>
@@ -298,7 +342,7 @@
                         @if ($canSplitOrder)
                             <button type="button"
                                     wire:click="openSplitModal"
-                                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#1B1F27] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
+                                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#1D1A17] hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-95 text-stone-700 dark:text-stone-200 border border-stone-200 dark:border-stone-700 font-semibold text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5">
                                 <span>✂️</span>
                                 <span>Dividir Cuenta</span>
                             </button>
@@ -319,7 +363,7 @@
             </div>
         @else
             <button wire:click="$set('showReceiptModal', true)"
-                    class="w-full px-4 py-3 rounded-xl bg-stone-900 dark:bg-gradient-to-r dark:from-orange-600 dark:to-amber-600 hover:bg-stone-800 text-white font-semibold text-sm transition cursor-pointer inline-flex items-center justify-center gap-2">
+                    class="w-full px-4 py-3 rounded-xl bg-stone-900 dark:bg-gradient-to-r dark:from-[#B45309] dark:to-[#D97706] hover:bg-stone-800 text-white font-semibold text-sm transition cursor-pointer inline-flex items-center justify-center gap-2">
                 <span>🧾</span>
                 <span>Ver Recibo de Venta</span>
             </button>

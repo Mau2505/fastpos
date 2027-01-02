@@ -202,4 +202,78 @@ class PinAuthAndUsersTest extends TestCase
         $this->assertSame('waste', $movement->type);
         $this->assertStringContainsString("Autorizado por: {$admin->name}", (string) $movement->reason);
     }
+
+    public function test_successful_login_flashes_welcome_toast_with_user_name_and_role_and_dispatches_sounds(): void
+    {
+        $cajera = User::where('email', 'cajera@pos.local')->firstOrFail();
+
+        // PIN incorrecto dispara evento de error de audio/animación
+        Livewire::test(PinLogin::class)
+            ->call('selectUser', $cajera->id)
+            ->call('appendDigit', '0')
+            ->call('appendDigit', '0')
+            ->call('appendDigit', '0')
+            ->call('appendDigit', '0')
+            ->assertDispatched('login-error');
+
+        // PIN correcto (2222) dispara login-success y guarda welcome_toast en sesión
+        Livewire::test(PinLogin::class)
+            ->call('selectUser', $cajera->id)
+            ->call('appendDigit', '2')
+            ->call('appendDigit', '2')
+            ->call('appendDigit', '2')
+            ->call('appendDigit', '2')
+            ->assertDispatched('login-success')
+            ->assertRedirect(route('pos.tables'));
+
+        $welcome = session('welcome_toast');
+        $this->assertIsArray($welcome);
+        $this->assertContains($welcome['greeting'], ['Buenos días', 'Buenas tardes', 'Buenas noches']);
+        $this->assertSame($cajera->name, $welcome['user_name']);
+        $this->assertSame('Cajero', $welcome['role_label']);
+        $this->assertNotEmpty($welcome['time']);
+
+        // Al cargar el layout principal, se renderiza la tarjeta central de bienvenida
+        $this->actingAs($cajera)
+            ->withSession(['welcome_toast' => $welcome])
+            ->get(route('pos.tables'))
+            ->assertOk()
+            ->assertSee("¡{$welcome['greeting']}, {$cajera->name}!")
+            ->assertSee('Sesión de Cajero')
+            ->assertSee('Comenzar');
+    }
+
+    public function test_user_can_login_with_email_and_password_tab_and_receives_welcome_toast(): void
+    {
+        $admin = User::where('email', 'admin@pos.local')->firstOrFail();
+
+        // Contraseña incorrecta falla y dispara login-error
+        Livewire::test(PinLogin::class)
+            ->call('switchMode', 'credentials')
+            ->assertSet('loginMode', 'credentials')
+            ->set('email', $admin->email)
+            ->set('password', 'wrong-password')
+            ->call('submitCredentials')
+            ->assertDispatched('login-error')
+            ->assertSee('Credenciales incorrectas');
+
+        $this->assertFalse(Auth::check());
+
+        // Credenciales válidas autentican, generan welcome_toast y redirigen
+        Livewire::test(PinLogin::class)
+            ->call('switchMode', 'credentials')
+            ->set('email', $admin->email)
+            ->set('password', 'password')
+            ->call('submitCredentials')
+            ->assertDispatched('login-success')
+            ->assertRedirect(route('pos.tables'));
+
+        $this->assertTrue(Auth::check());
+        $this->assertSame($admin->id, Auth::id());
+
+        $welcome = session('welcome_toast');
+        $this->assertIsArray($welcome);
+        $this->assertSame($admin->name, $welcome['user_name']);
+        $this->assertSame('Administrador', $welcome['role_label']);
+    }
 }

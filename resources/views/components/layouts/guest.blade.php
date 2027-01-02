@@ -7,6 +7,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ isset($title) ? $title . ' — ' . $business->business_name : $business->business_name }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/Logo.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/Logo.png') }}">
     <script>
         (function () {
             const applyTheme = () => {
@@ -18,7 +20,10 @@
                 }
             };
             applyTheme();
-            document.addEventListener('livewire:navigated', applyTheme);
+            if (!window.__fastposThemeListenerBound) {
+                window.__fastposThemeListenerBound = true;
+                document.addEventListener('livewire:navigated', applyTheme);
+            }
             window.toggleFastPosTheme = function () {
                 const isDark = document.documentElement.classList.toggle('dark');
                 localStorage.setItem('theme', isDark ? 'dark' : 'light');
@@ -31,11 +36,11 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="bg-[#F6F4EF] dark:bg-[#0F1115] text-stone-900 dark:text-stone-100 font-sans antialiased min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 transition-colors duration-200">
+<body class="bg-[#F7F5F2] dark:bg-[#0E0D0C] text-stone-900 dark:text-stone-100 font-sans antialiased min-h-screen flex flex-col justify-center items-center p-4 sm:p-6 transition-colors duration-200">
     <div class="fixed top-4 right-4 z-40">
         <button type="button" onclick="window.toggleFastPosTheme()"
                 title="Cambiar modo claro / oscuro"
-                class="w-10 h-10 rounded-full bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 shadow-sm hover:shadow-md flex items-center justify-center text-base transition cursor-pointer">
+                class="w-10 h-10 rounded-full bg-white dark:bg-[#181614] border border-[#E7E2DC] dark:border-[#292522] shadow-sm hover:shadow-md flex items-center justify-center text-base transition cursor-pointer">
             <span class="dark:hidden">&#127769;</span>
             <span class="hidden dark:inline">&#9728;&#65039;</span>
         </button>

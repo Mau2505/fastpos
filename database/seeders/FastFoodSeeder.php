@@ -19,6 +19,7 @@ class FastFoodSeeder extends Seeder
             ['email' => 'admin@pos.local', 'name' => 'Dueña Admin', 'role' => 'admin', 'pin' => '1111'],
             ['email' => 'cajera@pos.local', 'name' => 'Cajera', 'role' => 'cajero', 'pin' => '2222'],
             ['email' => 'mesero1@pos.local', 'name' => 'Mesero 1', 'role' => 'mesero', 'pin' => '3333'],
+            ['email' => 'cocina@fastpos.local', 'name' => 'Cocina', 'role' => 'cocina', 'pin' => '4444'],
         ];
 
         foreach ($demoUsers as $userData) {
@@ -294,5 +295,36 @@ class FastFoodSeeder extends Seeder
             ['product_id' => $brownieProducto->id, 'ingredient_id' => $brownieIng->id],
             ['quantity' => 1, 'is_removable' => false]
         );
+
+        // Asignación lógica de Extras por Categoría (evita ofrecer extras de comida en bebidas o raciones simples)
+        $hamburguesas->extraIngredients()->sync([
+            $carne->id,
+            $cheddar->id,
+            $mozzarella->id,
+            $cebolla->id,
+            $tocineta->id,
+        ]);
+
+        $perros->extraIngredients()->sync([
+            $salchichaAmericana->id,
+            $quesoCosteno->id,
+            $mozzarella->id,
+            $cebolla->id,
+            $tocineta->id,
+        ]);
+
+        $salchipapas->extraIngredients()->sync([
+            $tocineta->id,
+            $salchichaRanchera->id,
+            $quesoCosteno->id,
+            $cheddar->id,
+            $mozzarella->id,
+        ]);
+
+        // Bebidas, Acompañantes y Postres sin extras de comida
+        $acompanantes->extraIngredients()->sync([]);
+        $bebidas->extraIngredients()->sync([]);
+        $bebidasJugos->extraIngredients()->sync([]);
+        $postres->extraIngredients()->sync([]);
     }
 }

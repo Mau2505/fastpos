@@ -24,15 +24,7 @@ class AlertBadge extends Component
     #[On('inventory-updated')]
     public function refreshCounts(): void
     {
-        if (! Auth::user()?->canCharge()) {
-            return;
-        }
-
-        $ingredients = Ingredient::query()->get(['id', 'current_stock', 'min_stock']);
-
-        $this->criticalCount = $ingredients->where('stock_status', 'critical')->count();
-        $this->warningCount = $ingredients->where('stock_status', 'warning')->count();
-        $this->alertCount = $this->criticalCount + $this->warningCount;
+        // El conteo y la lista se sincronizan en una sola consulta en render()
     }
 
     /**
@@ -40,6 +32,14 @@ class AlertBadge extends Component
      */
     protected function loadAlertItems(): Collection
     {
+        if (! Auth::user()?->canCharge()) {
+            $this->criticalCount = 0;
+            $this->warningCount = 0;
+            $this->alertCount = 0;
+
+            return collect();
+        }
+
         $ingredients = Ingredient::query()
             ->get(['id', 'name', 'unit', 'current_stock', 'min_stock'])
             ->filter(fn (Ingredient $ingredient): bool => in_array($ingredient->stock_status, ['critical', 'warning'], true))

@@ -10,24 +10,20 @@
 @endphp
 <div class="space-y-6">
     {{-- ENCABEZADO HERO UNIFICADO ("BRASA & CARBÓN") + ACCIONES DE EXPORTACIÓN Y BACKUP --}}
-    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
-        <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-orange-600/20 blur-3xl"></div>
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#181614] via-[#211D19] to-[#121110] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
+        <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#B45309]/20 blur-3xl"></div>
         <div class="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
 
         <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
             <div class="flex items-start sm:items-center gap-4">
-                @if ($logoUrl)
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden ring-2 ring-amber-600/35 shadow-lg shrink-0 bg-[#181614]">
                     <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}"
-                         class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-white/10 shadow-lg shrink-0 bg-white/5">
-                @else
-                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-orange-600/30 shrink-0">
-                        {{ mb_strtoupper(mb_substr($settings->business_name, 0, 2)) }}
-                    </div>
-                @endif
+                         class="w-full h-full object-cover scale-[1.06] block">
+                </div>
 
                 <div class="space-y-1.5">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
-                        <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#B45309]/12 dark:bg-[#D97706]/15 border border-amber-600/30 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                         Gerencia &middot; Solo Admin
                     </span>
                     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
@@ -48,7 +44,7 @@
                 </button>
 
                 <a href="{{ route('reports.backup') }}"
-                   class="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-600/25 transition">
+                   class="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#B45309] to-[#D97706] hover:from-[#92400E] hover:to-[#B45309] active:scale-95 text-white font-bold text-xs sm:text-sm shadow-lg shadow-amber-900/15 transition">
                     <span>💾</span>
                     <span>Descargar Backup DB</span>
                 </a>
@@ -57,12 +53,12 @@
     </section>
 
     {{-- BARRA DE FILTROS DE FECHA (PRESETS 1 CLIC + RANGO PERSONALIZADO) --}}
-    <section class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+    <section class="bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
             @foreach ($presets as $key => $label)
                 <button type="button"
                         wire:click="setPreset('{{ $key }}')"
-                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer {{ $preset === $key ? 'bg-orange-600 text-white shadow-sm shadow-orange-600/25' : 'bg-stone-100 dark:bg-[#121418] text-stone-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-800 hover:border-orange-500/50' }}">
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer {{ $preset === $key ? 'bg-[#B45309] dark:bg-[#D97706] text-white shadow-sm shadow-amber-900/15' : 'bg-stone-100 dark:bg-[#121110] text-stone-700 dark:text-stone-300 border border-stone-200/80 dark:border-[#292522] hover:border-amber-600/50' }}">
                     {{ $label }}
                 </button>
             @endforeach
@@ -74,7 +70,7 @@
                 <input id="report-start-date"
                        type="date"
                        wire:model.live="startDate"
-                       class="px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-[#FAF9F6] dark:bg-[#121418] text-stone-900 dark:text-stone-100 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                       class="px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-[#F7F5F2] dark:bg-[#121110] text-stone-900 dark:text-stone-100 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40">
             </div>
 
             <div class="flex items-center gap-2">
@@ -82,10 +78,10 @@
                 <input id="report-end-date"
                        type="date"
                        wire:model.live="endDate"
-                       class="px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-[#FAF9F6] dark:bg-[#121418] text-stone-900 dark:text-stone-100 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                       class="px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-[#F7F5F2] dark:bg-[#121110] text-stone-900 dark:text-stone-100 font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40">
             </div>
 
-            <span class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full bg-stone-100 dark:bg-[#121418] text-stone-500 dark:text-stone-400 text-[11px] font-mono">
+            <span class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full bg-stone-100 dark:bg-[#121110] text-stone-500 dark:text-stone-400 text-[11px] font-mono">
                 {{ $rangeFrom->format('d/m/Y') }} &rarr; {{ $rangeTo->format('d/m/Y') }}
             </span>
         </div>
@@ -94,7 +90,7 @@
     {{-- A. TARJETAS KPI PRINCIPALES (4 TARJETAS RESPONSIVE) --}}
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {{-- KPI 1: Ventas Brutas --}}
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-1.5">
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm space-y-1.5">
             <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 Ventas Brutas (Ingresos)
             </div>
@@ -107,7 +103,7 @@
         </div>
 
         {{-- KPI 2: Compras y Salidas --}}
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-1.5">
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm space-y-1.5">
             <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 Compras y Salidas (Egresos)
             </div>
@@ -133,11 +129,11 @@
         </div>
 
         {{-- KPI 4: Órdenes y Ticket Promedio --}}
-        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm space-y-1.5">
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm space-y-1.5">
             <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 Órdenes y Ticket Promedio
             </div>
-            <div class="text-xl sm:text-2xl font-mono font-bold tabular-nums text-orange-600 dark:text-orange-400 leading-tight">
+            <div class="text-xl sm:text-2xl font-mono font-bold tabular-nums text-[#B45309] dark:text-amber-400 leading-tight">
                 {{ $ordersCount }} <span class="text-xs font-sans font-semibold text-stone-400">órdenes</span>
             </div>
             <div class="text-xs font-mono text-stone-600 dark:text-stone-300 tabular-nums">
@@ -149,8 +145,8 @@
     {{-- SECCIONES INFERIORES EN 2 COLUMNAS: MÉTODOS DE PAGO + TOP 10 PLATOS --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {{-- B. DESGLOSE POR MÉTODO DE PAGO (5 cols) --}}
-        <section class="lg:col-span-5 bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
-            <div class="px-5 py-4 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-2">
+        <section class="lg:col-span-5 bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-200 dark:border-[#292522] flex items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-extrabold text-stone-900 dark:text-white">Desglose por Método de Pago</h2>
                     <p class="text-xs text-stone-500 dark:text-stone-400">Participación sobre ventas brutas (incluye pagos mixtos).</p>
@@ -162,7 +158,7 @@
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between gap-3 text-sm">
                             <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-base shrink-0">
+                                <span class="w-8 h-8 rounded-lg bg-[#B45309]/10 dark:bg-[#D97706]/12 border border-amber-600/25 flex items-center justify-center text-base shrink-0">
                                     {{ $row['icon'] }}
                                 </span>
                                 <div class="min-w-0">
@@ -177,8 +173,8 @@
                             </div>
                         </div>
 
-                        <div class="w-full h-2 rounded-full bg-stone-100 dark:bg-[#121418] overflow-hidden">
-                            <div class="h-full rounded-full bg-gradient-to-r from-orange-600 to-amber-500 transition-all duration-300"
+                        <div class="w-full h-2 rounded-full bg-stone-100 dark:bg-[#121110] overflow-hidden">
+                            <div class="h-full rounded-full bg-gradient-to-r from-[#B45309] to-[#D97706] transition-all duration-300"
                                  style="width: {{ $row['percentage'] }}%"></div>
                         </div>
                     </div>
@@ -187,13 +183,13 @@
         </section>
 
         {{-- C. TOP 10 PLATOS MÁS VENDIDOS (7 cols) --}}
-        <section class="lg:col-span-7 bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
-            <div class="px-5 py-4 border-b border-stone-200 dark:border-stone-800 flex items-center justify-between gap-2">
+        <section class="lg:col-span-7 bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-200 dark:border-[#292522] flex items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-extrabold text-stone-900 dark:text-white">Top 10 Platos Más Vendidos</h2>
                     <p class="text-xs text-stone-500 dark:text-stone-400">Ranking de productos en órdenes pagadas del rango seleccionado.</p>
                 </div>
-                <span class="px-2.5 py-1 rounded-full bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 text-xs font-mono font-bold">
+                <span class="px-2.5 py-1 rounded-full bg-[#B45309]/10 dark:bg-[#D97706]/12 border border-amber-600/25 text-[#B45309] dark:text-amber-400 text-xs font-mono font-bold">
                     Top {{ $topProducts->count() }}
                 </span>
             </div>
@@ -204,8 +200,8 @@
                 </div>
             @else
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                        <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                    <table class="min-w-full divide-y divide-stone-200 dark:divide-[#292522] text-sm">
+                        <thead class="bg-[#F7F5F2] dark:bg-[#121110] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                             <tr>
                                 <th class="px-5 py-3 text-left">#</th>
                                 <th class="px-5 py-3 text-left">Producto</th>
@@ -213,15 +209,15 @@
                                 <th class="px-5 py-3 text-right">Recaudado</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                        <tbody class="divide-y divide-stone-100 dark:divide-[#292522]">
                             @foreach ($topProducts as $index => $item)
-                                <tr wire:key="top-prod-{{ $item['product_id'] }}" class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                                <tr wire:key="top-prod-{{ $item['product_id'] }}" class="hover:bg-[#F7F5F2] dark:hover:bg-white/5">
                                     <td class="px-5 py-3 font-mono font-bold text-xs text-stone-400 whitespace-nowrap">
                                         {{ $index + 1 }}
                                     </td>
                                     <td class="px-5 py-3">
                                         <div class="flex items-center gap-3">
-                                            <span class="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-lg shrink-0">
+                                            <span class="w-9 h-9 rounded-xl bg-[#B45309]/10 dark:bg-[#D97706]/12 border border-amber-600/25 flex items-center justify-center text-lg shrink-0">
                                                 {{ $item['icon'] }}
                                             </span>
                                             <div class="min-w-0">
@@ -230,7 +226,7 @@
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="px-5 py-3 text-right font-mono font-bold tabular-nums text-orange-600 dark:text-orange-400 whitespace-nowrap">
+                                    <td class="px-5 py-3 text-right font-mono font-bold tabular-nums text-[#B45309] dark:text-amber-400 whitespace-nowrap">
                                         {{ $item['units_sold'] }}
                                     </td>
                                     <td class="px-5 py-3 text-right font-mono font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">

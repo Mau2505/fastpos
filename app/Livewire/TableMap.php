@@ -47,12 +47,19 @@ class TableMap extends Component
         return OrderItem::query()
             ->where('status', 'sent')
             ->where('kitchen_status', 'ready')
+            ->whereHas('product', fn ($pq) => $pq->where('requires_kitchen', true))
             ->whereHas('order', function ($q): void {
-                $q->where('status', 'open')
-                    ->orWhere(function ($pq): void {
-                        $pq->where('status', 'paid')
-                            ->whereNull('table_released_at');
-                    });
+                $q->where(function ($oq): void {
+                    $oq->where('status', 'open')
+                        ->orWhere(function ($pq): void {
+                            $pq->where('status', 'paid')
+                                ->whereNull('table_released_at');
+                        });
+                })->whereDoesntHave('items', function ($iq): void {
+                    $iq->where('status', 'sent')
+                        ->whereIn('kitchen_status', ['queued', 'preparing', 'plated'])
+                        ->whereHas('product', fn ($pq) => $pq->where('requires_kitchen', true));
+                });
             })
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
@@ -373,16 +380,10 @@ class TableMap extends Component
 
     public function render()
     {
-        // Detectar nuevos ítems marcados como 'ready' en cocina para sonar campana de pedido listo
-        $currentReadyItemIds = $this->fetchReadyItemIds();
-        if (! empty(array_diff($currentReadyItemIds, $this->knownReadyItemIds))) {
-            $this->dispatch('pos-sound', type: 'orderReady');
-        }
-        $this->knownReadyItemIds = $currentReadyItemIds;
-
         // Red de seguridad anti-mesas fantasma: limpiar órdenes abiertas sin ítems activos y bloqueo expirado (>3 min)
         $expirationThreshold = now()->subMinutes(Order::LOCK_TTL_MINUTES);
         $staleOrders = Order::query()
+            ->select(['id', 'status', 'locked_at', 'created_at'])
             ->where('status', 'open')
             ->whereDoesntHave('items', fn ($q) => $q->whereIn('status', ['pending', 'sent']))
             ->where(function ($q) use ($expirationThreshold): void {
@@ -408,6 +409,7 @@ class TableMap extends Component
             }
         }
 
+        $serverNow = now();
         $settings = BusinessSetting::current();
         $currentUserId = Auth::id();
         /** @var User|null $currentUser */
@@ -422,7 +424,14 @@ class TableMap extends Component
                 $q->whereHas('items', fn ($iq) => $iq->whereIn('status', ['pending', 'sent']))
                     ->orWhere('locked_at', '>', $expirationThreshold);
             })
-            ->with('lockedBy')
+            ->with([
+                'lockedBy',
+                'items' => fn ($q) => $q->where('status', 'sent')
+                    ->whereIn('kitchen_status', ['queued', 'preparing', 'plated', 'ready'])
+                    ->where('kitchen_status', '!=', 'none')
+                    ->select('id', 'order_id', 'product_id', 'status', 'kitchen_status', 'sent_to_kitchen_at', 'created_at')
+                    ->with('product:id,requires_kitchen'),
+            ])
             ->withSum([
                 'items as active_items_qty' => fn ($q) => $q->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted']),
             ], 'quantity')
@@ -431,7 +440,7 @@ class TableMap extends Component
                 'items as pending_items_count' => fn ($q) => $q->where('status', 'pending')
                     ->whereHas('product', fn ($pq) => $pq->where('requires_kitchen', true)),
                 'items as sent_items_count' => fn ($q) => $q->where('status', 'sent')
-                    ->whereIn('kitchen_status', ['queued', 'preparing'])
+                    ->whereIn('kitchen_status', ['queued', 'preparing', 'plated'])
                     ->whereHas('product', fn ($pq) => $pq->where('requires_kitchen', true)),
                 'items as deliverable_items_count' => fn ($q) => $q->whereIn('status', ['pending', 'sent'])
                     ->where(function ($dq): void {
@@ -454,13 +463,20 @@ class TableMap extends Component
             ->where('status', 'paid')
             ->whereNull('table_released_at')
             ->where('table_name', 'not like', 'Para Llevar%')
+            ->with([
+                'items' => fn ($q) => $q->where('status', 'sent')
+                    ->whereIn('kitchen_status', ['queued', 'preparing', 'plated', 'ready'])
+                    ->where('kitchen_status', '!=', 'none')
+                    ->select('id', 'order_id', 'product_id', 'status', 'kitchen_status', 'sent_to_kitchen_at', 'created_at')
+                    ->with('product:id,requires_kitchen'),
+            ])
             ->withSum([
                 'items as active_items_qty' => fn ($q) => $q->whereNotIn('status', ['cancelled_restocked', 'cancelled_wasted']),
             ], 'quantity')
             ->withCount([
                 'items as active_items_count' => fn ($q) => $q->whereIn('status', ['pending', 'sent']),
                 'items as kitchen_pending_count' => fn ($q) => $q->where('status', 'sent')
-                    ->whereIn('kitchen_status', ['queued', 'preparing'])
+                    ->whereIn('kitchen_status', ['queued', 'preparing', 'plated'])
                     ->whereHas('product', fn ($pq) => $pq->where('requires_kitchen', true)),
                 'items as kitchen_ready_count' => fn ($q) => $q->where('status', 'sent')->where('kitchen_status', 'ready'),
                 'items as deliverable_items_count' => fn ($q) => $q->whereIn('status', ['pending', 'sent'])
@@ -480,7 +496,34 @@ class TableMap extends Component
             ->unique('table_name')
             ->keyBy('table_name');
 
-        $tables = collect(range(1, $settings->total_tables))->map(function (int $number) use ($openOrdersByTable, $paidUnreleasedOrders, $currentUserId) {
+        // Derivar ítems 'ready' en memoria desde las órdenes ya cargadas (evita subquery extra en cada poll)
+        $currentReadyItemIds = $openOrders
+            ->concat($paidUnreleasedOrders->values())
+            ->flatMap(function (Order $order) {
+                $kitchenItems = $order->items->filter(fn (OrderItem $i): bool => (bool) ($i->product?->requires_kitchen ?? true));
+                $hasUnfinishedKitchen = $kitchenItems->contains(
+                    fn (OrderItem $i): bool => in_array($i->kitchen_status, ['queued', 'preparing', 'plated'], true)
+                );
+
+                if ($hasUnfinishedKitchen) {
+                    return collect();
+                }
+
+                return $kitchenItems
+                    ->where('kitchen_status', 'ready')
+                    ->pluck('id');
+            })
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! empty(array_diff($currentReadyItemIds, $this->knownReadyItemIds))) {
+            $this->dispatch('pos-sound', type: 'orderReady');
+        }
+        $this->knownReadyItemIds = $currentReadyItemIds;
+
+        $tables = collect(range(1, $settings->total_tables))->map(function (int $number) use ($openOrdersByTable, $paidUnreleasedOrders, $currentUserId, $serverNow) {
             $name = "Mesa {$number}";
             /** @var Order|null $openOrder */
             $openOrder = $openOrdersByTable->get($name);
@@ -495,6 +538,11 @@ class TableMap extends Component
                 $deliveredCount = (int) ($openOrder->delivered_items_count ?? 0);
                 $activeCount = (int) ($openOrder->active_items_count ?? 0);
                 $allDelivered = $activeCount > 0 && $deliveredCount >= $activeCount && $pendingCount === 0 && $sentCount === 0 && $deliverableCount === 0;
+                $elapsedSeconds = $openOrder->kitchenElapsedSeconds($serverNow);
+                $kitchenItems = $openOrder->items->filter(fn (OrderItem $i): bool => (bool) ($i->product?->requires_kitchen ?? true));
+                $kitchenTotal = $kitchenItems->count();
+                $kitchenPlatedOrReady = $kitchenItems->whereIn('kitchen_status', ['plated', 'ready'])->count();
+                $isPreparing = $kitchenItems->contains(fn (OrderItem $i): bool => in_array($i->kitchen_status, ['preparing', 'plated'], true));
 
                 return [
                     'number' => $number,
@@ -504,11 +552,15 @@ class TableMap extends Component
                     'order' => $openOrder,
                     'is_locked' => $isLocked,
                     'locked_by_name' => $isLocked ? ($openOrder->lockedBy?->name ?? 'Otro usuario') : null,
-                    'minutes_open' => max(0, (int) $openOrder->created_at->diffInMinutes(now())),
+                    'elapsed_seconds' => $elapsedSeconds,
+                    'minutes_open' => intdiv($elapsedSeconds, 60),
                     'pending_count' => $pendingCount,
                     'sent_count' => $sentCount,
                     'deliverable_count' => $deliverableCount,
                     'all_delivered' => $allDelivered,
+                    'kitchen_total' => $kitchenTotal,
+                    'kitchen_ready_progress' => $kitchenPlatedOrReady,
+                    'kitchen_is_preparing' => $isPreparing,
                     'item_status' => $deliverableCount > 0
                         ? 'deliverable'
                         : ($pendingCount > 0
@@ -517,7 +569,7 @@ class TableMap extends Component
                                 ? 'kitchen'
                                 : ($allDelivered ? 'delivered' : 'empty'))),
                     'kitchen_pending_count' => $sentCount,
-                    'time_ago' => $openOrder->created_at->locale('es')->diffForHumans(),
+                    'time_ago' => $openOrder->kitchenReferenceTimestamp()->locale('es')->diffForHumans(),
                 ];
             }
 
@@ -527,7 +579,16 @@ class TableMap extends Component
                 $deliveredCount = (int) ($paidOrder->delivered_items_count ?? 0);
                 $activeCount = (int) ($paidOrder->active_items_count ?? 0);
                 $allDelivered = $activeCount > 0 && $deliveredCount >= $activeCount && $kitchenPendingCount === 0 && $deliverableCount === 0;
-                $paidSince = $paidOrder->paid_at ?? $paidOrder->updated_at ?? $paidOrder->created_at;
+                $referenceTime = $kitchenPendingCount > 0
+                    ? $paidOrder->kitchenReferenceTimestamp()
+                    : ($paidOrder->paid_at ?? $paidOrder->updated_at ?? $paidOrder->created_at ?? $serverNow);
+                $elapsedSeconds = $kitchenPendingCount > 0
+                    ? $paidOrder->kitchenElapsedSeconds($serverNow)
+                    : max(0, (int) floor($referenceTime->diffInSeconds($serverNow, false)));
+                $kitchenItems = $paidOrder->items->filter(fn (OrderItem $i): bool => (bool) ($i->product?->requires_kitchen ?? true));
+                $kitchenTotal = $kitchenItems->count();
+                $kitchenPlatedOrReady = $kitchenItems->whereIn('kitchen_status', ['plated', 'ready'])->count();
+                $isPreparing = $kitchenItems->contains(fn (OrderItem $i): bool => in_array($i->kitchen_status, ['preparing', 'plated'], true));
 
                 return [
                     'number' => $number,
@@ -537,18 +598,22 @@ class TableMap extends Component
                     'order' => $paidOrder,
                     'is_locked' => false,
                     'locked_by_name' => null,
-                    'minutes_open' => $paidSince ? max(0, (int) $paidSince->diffInMinutes(now())) : 0,
+                    'elapsed_seconds' => $elapsedSeconds,
+                    'minutes_open' => intdiv($elapsedSeconds, 60),
                     'pending_count' => 0,
                     'sent_count' => 0,
                     'deliverable_count' => $deliverableCount,
                     'all_delivered' => $allDelivered,
+                    'kitchen_total' => $kitchenTotal,
+                    'kitchen_ready_progress' => $kitchenPlatedOrReady,
+                    'kitchen_is_preparing' => $isPreparing,
                     'item_status' => $deliverableCount > 0
                         ? 'deliverable'
                         : ($kitchenPendingCount > 0
                             ? 'kitchen'
                             : ($allDelivered ? 'delivered' : 'served')),
                     'kitchen_pending_count' => $kitchenPendingCount,
-                    'time_ago' => $paidSince ? $paidSince->locale('es')->diffForHumans() : null,
+                    'time_ago' => $referenceTime->locale('es')->diffForHumans(),
                 ];
             }
 
@@ -560,11 +625,15 @@ class TableMap extends Component
                 'order' => null,
                 'is_locked' => false,
                 'locked_by_name' => null,
+                'elapsed_seconds' => 0,
                 'minutes_open' => 0,
                 'pending_count' => 0,
                 'sent_count' => 0,
                 'deliverable_count' => 0,
                 'all_delivered' => false,
+                'kitchen_total' => 0,
+                'kitchen_ready_progress' => 0,
+                'kitchen_is_preparing' => false,
                 'item_status' => 'empty',
                 'kitchen_pending_count' => 0,
                 'time_ago' => null,
@@ -586,16 +655,18 @@ class TableMap extends Component
 
         $splitOrders = $openOrders
             ->filter(fn (Order $order) => $order->isSplitSubAccount())
-            ->map(function (Order $order) use ($currentUserId) {
+            ->map(function (Order $order) use ($currentUserId, $serverNow) {
                 $isLocked = $order->isLockedFor($currentUserId);
                 $pendingCount = (int) ($order->pending_items_count ?? 0);
                 $sentCount = (int) ($order->sent_items_count ?? 0);
+                $elapsedSeconds = $order->kitchenElapsedSeconds($serverNow);
 
                 return [
                     'order' => $order,
                     'is_locked' => $isLocked,
                     'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
-                    'minutes_open' => max(0, (int) $order->created_at->diffInMinutes(now())),
+                    'elapsed_seconds' => $elapsedSeconds,
+                    'minutes_open' => intdiv($elapsedSeconds, 60),
                     'pending_count' => $pendingCount,
                     'sent_count' => $sentCount,
                     'item_status' => $pendingCount > 0 ? 'pending' : ($sentCount > 0 ? 'kitchen' : 'empty'),
@@ -605,7 +676,7 @@ class TableMap extends Component
 
         $takeawayOrders = $openOrders
             ->filter(fn (Order $order) => str_starts_with($order->table_name, 'Para Llevar') && ! $order->isSplitSubAccount())
-            ->map(function (Order $order) use ($currentUserId) {
+            ->map(function (Order $order) use ($currentUserId, $serverNow) {
                 $isLocked = $order->isLockedFor($currentUserId);
                 $pendingCount = (int) ($order->pending_items_count ?? 0);
                 $sentCount = (int) ($order->sent_items_count ?? 0);
@@ -613,12 +684,14 @@ class TableMap extends Component
                 $deliveredCount = (int) ($order->delivered_items_count ?? 0);
                 $activeCount = (int) ($order->active_items_count ?? 0);
                 $allDelivered = $activeCount > 0 && $deliveredCount >= $activeCount && $pendingCount === 0 && $sentCount === 0 && $deliverableCount === 0;
+                $elapsedSeconds = $order->kitchenElapsedSeconds($serverNow);
 
                 return [
                     'order' => $order,
                     'is_locked' => $isLocked,
                     'locked_by_name' => $isLocked ? ($order->lockedBy?->name ?? 'Otro usuario') : null,
-                    'minutes_open' => max(0, (int) $order->created_at->diffInMinutes(now())),
+                    'elapsed_seconds' => $elapsedSeconds,
+                    'minutes_open' => intdiv($elapsedSeconds, 60),
                     'pending_count' => $pendingCount,
                     'sent_count' => $sentCount,
                     'deliverable_count' => $deliverableCount,

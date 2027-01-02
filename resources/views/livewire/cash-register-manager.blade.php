@@ -3,24 +3,20 @@
 @endphp
 <div class="space-y-8">
     {{-- ENCABEZADO HERO DE CAJA (Identidad unificada con Carta Digital y Salón) --}}
-    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121417] via-[#1A1D24] to-[#121417] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
-        <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-orange-600/20 blur-3xl"></div>
+    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#181614] via-[#211D19] to-[#121110] text-white border border-stone-800/90 shadow-xl p-5 sm:p-7">
+        <div class="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#B45309]/20 blur-3xl"></div>
         <div class="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
 
         <div class="relative flex flex-col md:flex-row md:items-center md:justify-between gap-5">
             <div class="flex items-start sm:items-center gap-4">
-                @if ($logoUrl)
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden ring-2 ring-amber-600/35 shadow-lg shrink-0 bg-[#181614]">
                     <img src="{{ $logoUrl }}" alt="{{ $settings->business_name }}"
-                         class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-white/10 shadow-lg shrink-0 bg-white/5">
-                @else
-                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-extrabold text-xl flex items-center justify-center shadow-lg shadow-orange-600/30 shrink-0">
-                        {{ mb_strtoupper(mb_substr($settings->business_name, 0, 2)) }}
-                    </div>
-                @endif
+                         class="w-full h-full object-cover scale-[1.06] block">
+                </div>
 
                 <div class="space-y-1.5">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
-                        <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#B45309]/12 dark:bg-[#D97706]/15 border border-amber-600/30 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
                         Control de Caja
                     </span>
                     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
@@ -63,13 +59,13 @@
 
     {{-- ESTADO 1: CAJA CERRADA --}}
     @if (! $openShift)
-        <div class="max-w-xl mx-auto bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
-            <div class="px-6 py-5 bg-[#121417] text-white flex items-center justify-between">
+        <div class="max-w-xl mx-auto bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
+            <div class="px-6 py-5 bg-[#181614] text-white flex items-center justify-between">
                 <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-orange-400">Inicio de Jornada</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Inicio de Jornada</div>
                     <h2 class="text-lg font-bold mt-0.5">Abrir Turno de Caja</h2>
                 </div>
-                <span class="w-10 h-10 rounded-xl bg-orange-600/20 border border-orange-500/30 text-orange-400 flex items-center justify-center font-mono font-bold text-lg">
+                <span class="w-10 h-10 rounded-xl bg-[#B45309]/20 border border-amber-600/30 text-amber-400 flex items-center justify-center font-mono font-bold text-lg">
                     $
                 </span>
             </div>
@@ -84,7 +80,7 @@
                         Base inicial en efectivo ({{ $settings->currency_code }})
                     </label>
                     <input type="number" step="500" min="0" wire:model="openingAmount" placeholder="Ej: 100000" autofocus
-                           class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-lg font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500">
+                           class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-lg font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-600/40">
                     @error('openingAmount') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                 </div>
 
@@ -93,11 +89,11 @@
                         Notas de apertura (opcional)
                     </label>
                     <input type="text" wire:model="openingNotes" placeholder="Ej: Turno tarde - billetes de $2.000 y monedas"
-                           class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                           class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40">
                 </div>
 
                 <button type="submit"
-                        class="w-full px-5 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                        class="w-full px-5 py-3.5 rounded-xl bg-[#B45309] hover:bg-[#92400E] dark:bg-[#D97706] dark:hover:bg-[#F59E0B] active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
                     Abrir Turno de Caja
                 </button>
             </form>
@@ -106,7 +102,7 @@
         {{-- ESTADO 2: TURNO ABIERTO --}}
         <section class="space-y-5">
             {{-- Cabecera del Turno Actual --}}
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div class="flex flex-wrap items-center gap-6">
                     <div>
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-400">Responsable Apertura</div>
@@ -135,7 +131,7 @@
                         + Registrar Entrada
                     </button>
                     <button type="button" wire:click="openCloseModal"
-                            class="px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-orange-600 hover:bg-stone-800 dark:hover:bg-orange-700 active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+                            class="px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-[#D97706] hover:bg-stone-800 dark:hover:bg-[#F59E0B] active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer">
                         Cerrar Turno (Arqueo Ciego)
                     </button>
                 </div>
@@ -144,39 +140,39 @@
             {{-- Visibilidad Diferenciada: Admin ve resumen en vivo; Cajero opera en modo arqueo ciego --}}
             @if ($isAdmin && $liveTotals)
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-                    <div class="p-4 rounded-2xl bg-[#121417] text-white shadow-sm col-span-2 sm:col-span-1">
-                        <div class="text-[11px] font-bold uppercase tracking-wider text-orange-400">Efectivo Esperado</div>
+                    <div class="p-4 rounded-2xl bg-[#181614] text-white shadow-sm col-span-2 sm:col-span-1">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Efectivo Esperado</div>
                         <div class="mt-1.5 text-2xl font-bold font-mono tabular-nums">{{ $settings->formatMoney($liveTotals['expected_cash']) }}</div>
                         <div class="text-[11px] text-stone-400 mt-0.5">Base + Efec. + Entr. &minus; Sal.</div>
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Ventas Efectivo</div>
                         <div class="mt-1.5 text-xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">{{ $settings->formatMoney($liveTotals['sales_cash']) }}</div>
                         <div class="text-[11px] text-stone-400 mt-0.5 font-mono">{{ $liveTotals['orders_count'] }} orden(es)</div>
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Ventas Nequi</div>
                         <div class="mt-1.5 text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">{{ $settings->formatMoney($liveTotals['sales_nequi']) }}</div>
                         <div class="text-[11px] text-stone-400 mt-0.5">Transferencias</div>
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Ventas Daviplata</div>
                         <div class="mt-1.5 text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">{{ $settings->formatMoney($liveTotals['sales_daviplata']) }}</div>
                         <div class="text-[11px] text-stone-400 mt-0.5">Transferencias</div>
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 shadow-sm">
+                    <div class="p-4 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] shadow-sm">
                         <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Ventas Datáfono</div>
                         <div class="mt-1.5 text-xl font-bold font-mono tabular-nums text-stone-900 dark:text-stone-100">{{ $settings->formatMoney($liveTotals['sales_card']) }}</div>
                         <div class="text-[11px] text-stone-400 mt-0.5">Tarjetas</div>
                     </div>
                 </div>
             @else
-                <div class="px-5 py-4 rounded-2xl bg-white dark:bg-[#181B20] border border-stone-200/80 dark:border-stone-800 text-xs sm:text-sm text-stone-600 dark:text-stone-400 flex items-center gap-3">
-                    <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span>
+                <div class="px-5 py-4 rounded-2xl bg-white dark:bg-[#181614] border border-stone-200/80 dark:border-[#292522] text-xs sm:text-sm text-stone-600 dark:text-stone-400 flex items-center gap-3">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#D97706] shrink-0"></span>
                     <span>
                         <strong class="text-stone-900 dark:text-stone-100">Modo Arqueo Ciego activo:</strong>
                         registra todas las salidas y entradas de efectivo menor durante tu turno. Al cerrar, cuenta el dinero físico en gaveta e ingresa el valor contado.
@@ -185,24 +181,24 @@
             @endif
 
             {{-- MONITOREO EN 2 PESTAÑAS: INGRESOS (VENTAS) VS. EGRESOS (COMPRAS Y SALIDAS) --}}
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
                 {{-- Barra de Pestañas --}}
-                <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#121418] flex flex-wrap items-center justify-between gap-3">
-                    <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#181B20] border border-stone-200 dark:border-stone-800 shadow-xs">
+                <div class="px-4 sm:px-5 pt-4 pb-3 border-b border-stone-200 dark:border-[#292522] bg-[#F7F5F2] dark:bg-[#121110] flex flex-wrap items-center justify-between gap-3">
+                    <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-[#181614] border border-stone-200 dark:border-[#292522] shadow-xs">
                         <button type="button"
                                 wire:click="setActiveTab('sales')"
-                                class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer {{ $activeTab === 'sales' ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5' }}">
+                                class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer {{ $activeTab === 'sales' ? 'bg-gradient-to-r from-[#B45309] to-[#D97706] text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5' }}">
                             <span>💰 Ventas del Turno</span>
-                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums {{ $activeTab === 'sales' ? 'bg-white/20 text-white' : 'bg-stone-100 dark:bg-[#121418] text-stone-500 dark:text-stone-400' }}">
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums {{ $activeTab === 'sales' ? 'bg-white/20 text-white' : 'bg-stone-100 dark:bg-[#121110] text-stone-500 dark:text-stone-400' }}">
                                 {{ $shiftSalesCount }}
                             </span>
                         </button>
 
                         <button type="button"
                                 wire:click="setActiveTab('movements')"
-                                class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer {{ $activeTab === 'movements' ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5' }}">
+                                class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer {{ $activeTab === 'movements' ? 'bg-gradient-to-r from-[#B45309] to-[#D97706] text-white shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5' }}">
                             <span>🛒 Compras y Salidas</span>
-                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums {{ $activeTab === 'movements' ? 'bg-white/20 text-white' : 'bg-stone-100 dark:bg-[#121418] text-stone-500 dark:text-stone-400' }}">
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums {{ $activeTab === 'movements' ? 'bg-white/20 text-white' : 'bg-stone-100 dark:bg-[#121110] text-stone-500 dark:text-stone-400' }}">
                                 {{ $shiftMovements->count() }}
                             </span>
                         </button>
@@ -224,7 +220,7 @@
 
                 @if ($activeTab === 'sales')
                     {{-- PESTAÑA 1: VENTAS DEL TURNO --}}
-                    <div class="p-4 sm:p-5 space-y-4 border-b border-stone-200 dark:border-stone-800">
+                    <div class="p-4 sm:p-5 space-y-4 border-b border-stone-200 dark:border-[#292522]">
                         {{-- Buscador por referencia / #orden + pills por método de pago --}}
                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                             <div class="relative flex-1 max-w-md">
@@ -234,7 +230,7 @@
                                 <input type="text"
                                        wire:model.live.debounce.200ms="salesSearch"
                                        placeholder="Buscar por Ref. 6 dígitos o #orden..."
-                                       class="w-full pl-10 pr-9 py-2 rounded-xl bg-stone-50 dark:bg-[#121418] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                                       class="w-full pl-10 pr-9 py-2 rounded-xl bg-stone-50 dark:bg-[#121110] border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40">
                                 @if (trim($salesSearch) !== '')
                                     <button type="button"
                                             wire:click="$set('salesSearch', '')"
@@ -259,7 +255,7 @@
                                 @foreach ($methodFilters as $key => $meta)
                                     <button type="button"
                                             wire:click="setSalesMethodFilter('{{ $key }}')"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer {{ $salesMethodFilter === $key ? 'bg-orange-600 text-white shadow-xs' : 'bg-stone-100 dark:bg-[#121418] text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-800 hover:border-orange-500/50' }}">
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer {{ $salesMethodFilter === $key ? 'bg-[#B45309] dark:bg-[#D97706] text-white shadow-xs' : 'bg-stone-100 dark:bg-[#121110] text-stone-600 dark:text-stone-300 border border-stone-200/80 dark:border-[#292522] hover:border-amber-600/50' }}">
                                         <span class="text-xs leading-none">{{ $meta['icon'] }}</span>
                                         <span>{{ $meta['label'] }}</span>
                                     </button>
@@ -291,8 +287,8 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                            <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                        <table class="min-w-full divide-y divide-stone-200 dark:divide-[#292522] text-sm">
+                            <thead class="bg-[#F7F5F2] dark:bg-[#121110] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                                 <tr>
                                     <th class="px-5 py-3 text-left">Hora</th>
                                     <th class="px-5 py-3 text-left">Orden / Mesa</th>
@@ -302,13 +298,13 @@
                                     <th class="px-5 py-3 text-right">Monto</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                            <tbody class="divide-y divide-stone-100 dark:divide-[#292522]">
                                 @forelse ($shiftSales as $sale)
                                     @php
                                         $methodLabel = $sale->payment_method === 'mixto' ? 'Pago Mixto' : (string) $sale->payment_method;
                                         $methodIcon = \App\Support\MenuIcon::forPaymentMethod($methodLabel);
                                     @endphp
-                                    <tr wire:key="shift-sale-{{ $sale->id }}" class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                                    <tr wire:key="shift-sale-{{ $sale->id }}" class="hover:bg-[#F7F5F2] dark:hover:bg-white/5">
                                         <td class="px-5 py-3 text-xs font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
                                             {{ ($sale->paid_at ?? $sale->updated_at)?->format('H:i') }}
                                         </td>
@@ -317,7 +313,7 @@
                                             <span class="text-xs font-mono text-stone-400 ml-1">#{{ $sale->id }}</span>
                                         </td>
                                         <td class="px-5 py-3 whitespace-nowrap">
-                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-stone-100 dark:bg-[#121418] text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-stone-700">
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-stone-100 dark:bg-[#121110] text-stone-700 dark:text-stone-200 border border-stone-200/80 dark:border-stone-700">
                                                 <span class="text-xs leading-none">{{ $methodIcon }}</span>
                                                 <span>{{ $methodLabel }}</span>
                                             </span>
@@ -365,7 +361,7 @@
                                             </p>
                                             @if (trim($salesSearch) !== '' || $salesMethodFilter !== 'all')
                                                 <button type="button" wire:click="clearSalesFilters"
-                                                        class="px-3.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold cursor-pointer">
+                                                        class="px-3.5 py-1.5 rounded-lg bg-[#B45309] hover:bg-[#92400E] dark:bg-[#D97706] dark:hover:bg-[#F59E0B] text-white text-xs font-bold cursor-pointer">
                                                     Limpiar filtros
                                                 </button>
                                             @endif
@@ -378,8 +374,8 @@
                 @else
                     {{-- PESTAÑA 2: COMPRAS Y SALIDAS MENORES DE CAJA --}}
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                            <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                        <table class="min-w-full divide-y divide-stone-200 dark:divide-[#292522] text-sm">
+                            <thead class="bg-[#F7F5F2] dark:bg-[#121110] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                                 <tr>
                                     <th class="px-5 py-3 text-left">Hora</th>
                                     <th class="px-5 py-3 text-center">Tipo</th>
@@ -388,9 +384,9 @@
                                     <th class="px-5 py-3 text-right">Monto</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                            <tbody class="divide-y divide-stone-100 dark:divide-[#292522]">
                                 @forelse ($shiftMovements as $mov)
-                                    <tr wire:key="shift-mov-{{ $mov->id }}" class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                                    <tr wire:key="shift-mov-{{ $mov->id }}" class="hover:bg-[#F7F5F2] dark:hover:bg-white/5">
                                         <td class="px-5 py-3 text-xs font-mono text-stone-500 dark:text-stone-400 whitespace-nowrap">
                                             {{ $mov->created_at->format('H:i') }}
                                         </td>
@@ -434,10 +430,10 @@
                 <p class="text-xs text-stone-500 dark:text-stone-400">Visible únicamente para administración. Revisa sobrantes, faltantes e imprime cierres 80mm.</p>
             </div>
 
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-sm overflow-hidden">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl border border-stone-200/80 dark:border-[#292522] shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-stone-200 dark:divide-stone-800 text-sm">
-                        <thead class="bg-[#FAF9F6] dark:bg-[#121418] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
+                    <table class="min-w-full divide-y divide-stone-200 dark:divide-[#292522] text-sm">
+                        <thead class="bg-[#F7F5F2] dark:bg-[#121110] text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
                             <tr>
                                 <th class="px-5 py-3.5 text-left">Turno / Horario</th>
                                 <th class="px-5 py-3.5 text-left">Responsable</th>
@@ -448,7 +444,7 @@
                                 <th class="px-5 py-3.5 text-right">Cierre</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-stone-100 dark:divide-stone-800/80">
+                        <tbody class="divide-y divide-stone-100 dark:divide-[#292522]">
                             @forelse ($closedShifts as $shift)
                                 @php
                                     $diff = (float) $shift->difference;
@@ -458,7 +454,7 @@
                                             ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                                             : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800');
                                 @endphp
-                                <tr class="hover:bg-[#FAF9F6] dark:hover:bg-white/5">
+                                <tr class="hover:bg-[#F7F5F2] dark:hover:bg-white/5">
                                     <td class="px-5 py-3.5 whitespace-nowrap">
                                         <div class="font-mono font-bold text-stone-900 dark:text-stone-100 text-xs">Turno #{{ $shift->id }}</div>
                                         <div class="text-[11px] font-mono text-stone-500 dark:text-stone-400">
@@ -493,7 +489,7 @@
                                     </td>
                                     <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                         <button type="button" wire:click="viewShiftReceipt({{ $shift->id }})"
-                                                class="px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-900 dark:hover:bg-orange-600 text-stone-700 dark:text-stone-200 hover:text-white text-xs font-semibold transition cursor-pointer">
+                                                class="px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-stone-900 dark:hover:bg-[#B45309] text-stone-700 dark:text-stone-200 hover:text-white text-xs font-semibold transition cursor-pointer">
                                             Ver / Imprimir 80mm
                                         </button>
                                     </td>
@@ -515,7 +511,7 @@
     {{-- MODAL 1: Registrar Entrada / Salida de Caja Menor --}}
     @if ($showMovementModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl shadow-2xl border border-stone-200 dark:border-[#292522] w-full max-w-md overflow-hidden">
                 <div class="px-6 py-4 text-white flex items-center justify-between {{ $movementType === 'inflow' ? 'bg-emerald-700' : 'bg-rose-700' }}">
                     <h2 class="text-lg font-bold">
                         {{ $movementType === 'inflow' ? '+ Registrar Entrada de Efectivo' : '− Registrar Salida / Gasto Menor' }}
@@ -529,7 +525,7 @@
                             Monto ({{ $settings->currency_code }})
                         </label>
                         <input type="number" step="100" min="100" wire:model="movementAmount" placeholder="Ej: 5000" autofocus
-                               class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-lg font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500">
+                               class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-lg font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-600/40">
                         @error('movementAmount') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
@@ -539,7 +535,7 @@
                         </label>
                         <input type="text" wire:model="movementReason"
                                placeholder="{{ $movementType === 'inflow' ? 'Ej: Sencillo para vueltas' : 'Ej: Compra bolsa de hielo, domicilio...' }}"
-                               class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500">
+                               class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40">
                         @error('movementReason') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
@@ -561,8 +557,8 @@
     {{-- MODAL 2: Cerrar Turno (Arqueo Ciego) --}}
     @if ($showCloseModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 backdrop-blur-xs p-4">
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-md overflow-hidden">
-                <div class="px-6 py-4 bg-[#121417] text-white flex items-center justify-between">
+            <div class="bg-white dark:bg-[#181614] rounded-2xl shadow-2xl border border-stone-200 dark:border-[#292522] w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-[#181614] text-white flex items-center justify-between">
                     <div>
                         <h2 class="text-lg font-bold">Cerrar Turno (Arqueo Ciego)</h2>
                         <p class="text-xs text-stone-400">Cuenta físicamente el dinero en gaveta antes de confirmar.</p>
@@ -582,7 +578,7 @@
                             Efectivo físico contado en gaveta ({{ $settings->currency_code }})
                         </label>
                         <input type="number" step="100" min="0" wire:model="declaredCash" placeholder="Ej: 245000" autofocus
-                               class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-xl font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500">
+                               class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-xl font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-600/40">
                         @error('declaredCash') <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
@@ -591,7 +587,7 @@
                             Observaciones de cierre (opcional)
                         </label>
                         <textarea rows="3" wire:model="closingNotes" placeholder="Novedades del turno, billetes dañados, comentarios..."
-                                  class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121418] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"></textarea>
+                                  class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#121110] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600/40"></textarea>
                     </div>
 
                     <div class="flex items-center justify-end gap-2.5 pt-2">
@@ -600,7 +596,7 @@
                             Cancelar
                         </button>
                         <button type="submit"
-                                class="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                                class="px-5 py-2.5 rounded-xl bg-[#B45309] hover:bg-[#92400E] dark:bg-[#D97706] dark:hover:bg-[#F59E0B] active:scale-95 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
                             Confirmar Cierre de Turno
                         </button>
                     </div>
@@ -618,13 +614,13 @@
                 : ($rDiff > 0 ? 'SOBRANTE' : 'FALTANTE');
         @endphp
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 backdrop-blur-xs p-4">
-            <div class="bg-white dark:bg-[#181B20] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 w-full max-w-sm overflow-hidden">
-                <div class="px-5 py-3 bg-[#121417] text-white flex items-center justify-between">
-                    <span class="text-xs font-bold uppercase tracking-wider text-orange-400">Ticket de Cierre 80mm</span>
+            <div class="bg-white dark:bg-[#181614] rounded-2xl shadow-2xl border border-stone-200 dark:border-[#292522] w-full max-w-sm overflow-hidden">
+                <div class="px-5 py-3 bg-[#181614] text-white flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Ticket de Cierre 80mm</span>
                     <button wire:click="closeReceiptModal" class="text-stone-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
                 </div>
 
-                <div class="p-5 bg-[#F6F4EF] dark:bg-[#0F1115] max-h-[70vh] overflow-y-auto">
+                <div class="p-5 bg-[#F7F5F2] dark:bg-[#0E0D0C] max-h-[70vh] overflow-y-auto">
                     <div id="printable-shift-close" class="printable-ticket mx-auto bg-white border border-dashed border-stone-400 p-4 font-mono text-xs text-stone-950 space-y-3 shadow-xs">
                         <div class="text-center border-b-2 border-dashed border-stone-900 pb-2.5">
                             @if ($logoUrl)
@@ -702,13 +698,13 @@
                     </div>
                 </div>
 
-                <div class="px-5 py-4 bg-[#FAF9F6] dark:bg-[#121418] border-t border-stone-200 dark:border-stone-800 flex items-center gap-2.5">
+                <div class="px-5 py-4 bg-[#F7F5F2] dark:bg-[#121110] border-t border-stone-200 dark:border-[#292522] flex items-center gap-2.5">
                     <button type="button" onclick="window.print()"
                             class="flex-1 px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-900 dark:text-stone-100 font-semibold text-sm cursor-pointer">
                         Imprimir 80mm
                     </button>
                     <button type="button" wire:click="closeReceiptModal"
-                            class="flex-1 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm cursor-pointer">
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-[#B45309] hover:bg-[#92400E] dark:bg-[#D97706] dark:hover:bg-[#F59E0B] text-white font-semibold text-sm cursor-pointer">
                         Cerrar
                     </button>
                 </div>

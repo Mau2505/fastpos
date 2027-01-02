@@ -182,8 +182,15 @@ class PosTerminal extends Component
         $this->statusNotice = null;
 
         $product = Product::query()
-            ->with(['recipes.ingredient'])
+            ->with(['category.extraIngredients', 'recipes.ingredient'])
             ->findOrFail($productId);
+
+        // Productos directos sin receta modificable ni extras asignados se agregan en 1 toque sin modal
+        if (! $product->hasModifiableRecipe() && ! $product->hasModifiers() && ! $product->requires_kitchen) {
+            $this->addSimpleProduct($product);
+
+            return;
+        }
 
         $this->openModifierModal($product);
     }
@@ -294,12 +301,13 @@ class PosTerminal extends Component
         }
 
         $product = Product::query()
-            ->with(['recipes.ingredient'])
+            ->with(['category.extraIngredients', 'recipes.ingredient'])
             ->findOrFail($this->modalProductId);
 
+        $allowedExtrasById = $product->availableModifiers()->keyBy('id');
         $quantity = max(1, (int) $this->modalQuantity);
 
-        DB::transaction(function () use ($product, $quantity): void {
+        DB::transaction(function () use ($product, $allowedExtrasById, $quantity): void {
             $modifiersToCreate = [];
             $modifiersUnitPrice = 0.0;
 
@@ -340,10 +348,8 @@ class PosTerminal extends Component
                     continue;
                 }
 
-                $extraIngredient = Ingredient::query()
-                    ->where('id', (int) $extraIngredientId)
-                    ->where('allow_as_extra', true)
-                    ->first();
+                /** @var Ingredient|null $extraIngredient */
+                $extraIngredient = $allowedExtrasById->get((int) $extraIngredientId);
 
                 if (! $extraIngredient) {
                     continue;
@@ -1505,7 +1511,7 @@ class PosTerminal extends Component
 
         $productsQuery = Product::query()
             ->where('is_active', true)
-            ->with(['category', 'recipes.ingredient'])
+            ->with(['category.extraIngredients', 'recipes.ingredient'])
             ->orderBy('name');
 
         if (trim($this->productSearch) !== '') {
@@ -1544,8 +1550,11 @@ class PosTerminal extends Component
             ->count();
 
         $sentCount = $sentItemsCollection->count();
-        $sentKitchenCount = $sentItemsCollection
-            ->filter(fn (OrderItem $item): bool => (bool) ($item->product?->requires_kitchen ?? true) && $item->kitchen_status !== 'none')
+        $sentKitchenItems = $sentItemsCollection
+            ->filter(fn (OrderItem $item): bool => (bool) ($item->product?->requires_kitchen ?? true) && $item->kitchen_status !== 'none');
+        $sentKitchenCount = $sentKitchenItems->count();
+        $sentKitchenReadyCount = $sentKitchenItems
+            ->filter(fn (OrderItem $item): bool => in_array($item->kitchen_status, ['plated', 'ready', 'delivered'], true))
             ->count();
         $sentDirectCount = $sentItemsCollection
             ->filter(fn (OrderItem $item): bool => ! (bool) ($item->product?->requires_kitchen ?? true) || $item->kitchen_status === 'none')
@@ -1562,6 +1571,10 @@ class PosTerminal extends Component
                     || (! $isDirect && $item->status === 'sent' && $item->kitchen_status === 'ready');
             })->count()
             : 0;
+
+        $deliveredItemsCount = $activeItems
+            ->filter(fn (OrderItem $item): bool => $item->kitchen_status === 'delivered')
+            ->count();
 
         $isTakeaway = $order->isTakeaway();
         $productQuantitiesInOrder = $activeItems
@@ -1599,19 +1612,20 @@ class PosTerminal extends Component
             : null;
 
         $modalProduct = $this->modalProductId
-            ? Product::query()->with(['category', 'recipes.ingredient'])->find($this->modalProductId)
+            ? Product::query()->with(['category.extraIngredients', 'recipes.ingredient'])->find($this->modalProductId)
             : null;
 
-        $extras = Ingredient::query()
-            ->where('allow_as_extra', true)
-            ->orderBy('name')
-            ->get();
+        $extras = $modalProduct
+            ? $modalProduct->availableModifiers()
+            : collect();
 
-        $substitutionGroups = Ingredient::query()
-            ->whereNotNull('substitution_group')
-            ->orderBy('name')
-            ->get()
-            ->groupBy('substitution_group');
+        $substitutionGroups = $modalProduct
+            ? Ingredient::query()
+                ->whereNotNull('substitution_group')
+                ->orderBy('name')
+                ->get()
+                ->groupBy('substitution_group')
+            : collect();
 
         $modalEstimatedUnitPrice = 0.0;
         if ($modalProduct) {
@@ -1641,9 +1655,11 @@ class PosTerminal extends Component
             'pendingDirectCount' => $pendingDirectCount,
             'sentCount' => $sentCount,
             'sentKitchenCount' => $sentKitchenCount,
+            'sentKitchenReadyCount' => $sentKitchenReadyCount,
             'sentDirectCount' => $sentDirectCount,
             'canManageDelivery' => $canManageDelivery,
             'deliverableItemsCount' => $deliverableItemsCount,
+            'deliveredItemsCount' => $deliveredItemsCount,
             'isTakeaway' => $isTakeaway,
             'hasOpenModal' => $hasOpenModal,
             'cancelItem' => $cancelItem,

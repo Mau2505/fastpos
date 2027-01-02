@@ -115,6 +115,6 @@ class CatalogAndSoftDeletesTest extends TestCase
 
         $this->actingAs($mesero)
             ->get(route('settings.manager'))
-            ->assertRedirect(route('pos.tables'));
+            ->assertForbidden();
     }
 }

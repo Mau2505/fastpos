@@ -226,7 +226,8 @@ class DirectProductsTest extends TestCase
         $this->assertEquals(29.0, (float) $aguaIng->fresh()->current_stock);
 
         // No debe aparecer en KitchenDisplay
-        Livewire::actingAs($cajero)
+        $cocina = User::where('email', 'cocina@fastpos.local')->firstOrFail();
+        Livewire::actingAs($cocina)
             ->test(KitchenDisplay::class)
             ->assertDontSee('Para Llevar #1')
             ->assertDontSee('Agua 600ml');
@@ -266,7 +267,8 @@ class DirectProductsTest extends TestCase
         $this->assertEquals(29.0, (float) $aguaIng->fresh()->current_stock);
 
         // No debe aparecer en KitchenDisplay
-        Livewire::actingAs($cajero)
+        $cocina = User::where('email', 'cocina@fastpos.local')->firstOrFail();
+        Livewire::actingAs($cocina)
             ->test(KitchenDisplay::class)
             ->assertDontSee('Para Llevar #2')
             ->assertDontSee('Agua 600ml');
